@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVOLUTION TIC TAC TOE DUEL – Biology Battle</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Google: Orbitron (Futuristik) & Inter (Keterbacaan Soal) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk Efek Suara Sintetis Futuristik Tanpa File Eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti untuk Efek Kemenangan -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        cyber: {
+                            black: '#05070f',
+                            dark: '#0b1021',
+                            card: '#111833',
+                            blue: '#00f0ff',
+                            purple: '#b026ff',
+                            green: '#00ff88',
+                            pink: '#ff007f'
+                        }
+                    },
+                    animation: {
+                        'pulse-glow': 'pulseGlow 2s infinite',
+                        'float': 'float 4s ease-in-out infinite',
+                        'spin-slow': 'spin 18s linear infinite',
+                    },
+                    keyframes: {
+                        pulseGlow: {
+                            '0%, 100%': { boxShadow: '0 0 15px rgba(0, 240, 255, 0.4), 0 0 30px rgba(176, 38, 255, 0.2)' },
+                            '50%': { boxShadow: '0 0 25px rgba(0, 240, 255, 0.8), 0 0 45px rgba(176, 38, 255, 0.5)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #05070f;
+            color: #f8fafc;
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(176, 38, 255, 0.14) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(0, 240, 255, 0.14) 0%, transparent 40%),
+                linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+            overflow-x: hidden;
+        }
+
+        .neon-text-blue {
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.7), 0 0 20px rgba(0, 240, 255, 0.4);
+        }
+        .neon-text-purple {
+            text-shadow: 0 0 10px rgba(176, 38, 255, 0.7), 0 0 20px rgba(176, 38, 255, 0.4);
+        }
+        .neon-text-green {
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.7), 0 0 20px rgba(0, 255, 136, 0.4);
+        }
+
+        .glass-panel {
+            background: rgba(17, 24, 51, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+        }
+
+        .ttt-cell {
+            aspect-ratio: 1 / 1;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .ttt-cell:not(.occupied):hover {
+            transform: scale(1.03);
+            border-color: #00f0ff;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.4) inset, 0 0 15px rgba(0, 240, 255, 0.3);
+        }
+        .ttt-cell.winning-cell {
+            animation: winPulse 0.8s infinite alternate;
+            border-color: #00ff88 !important;
+            background: rgba(0, 255, 136, 0.18) !important;
+        }
+        @keyframes winPulse {
+            from { transform: scale(1); box-shadow: 0 0 15px rgba(0, 255, 136, 0.5); }
+            to { transform: scale(1.05); box-shadow: 0 0 30px rgba(0, 255, 136, 0.9); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0b1021; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyber-blue selection:text-black">
+
+    <!-- NOTIFICATION TOAST / BANNER -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4"></div>
+
+    <!-- ==================== 1. HALAMAN AWAL (START SCREEN) ==================== -->
+    <div id="screen-start" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 relative">
+        <!-- Dekorasi SVG Latar Belakang: DNA Helix & Filogeni -->
+        <div class="absolute inset-0 overflow-hidden pointer-events-none opacity-25 flex justify-between items-center px-6">
+            <svg class="w-48 h-96 text-cyber-blue animate-float hidden md:block" viewBox="0 0 100 200" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20,10 C80,40 80,70 20,100 C80,130 80,160 20,190" />
+                <path d="M80,10 C20,40 20,70 80,100 C20,130 20,160 80,190" stroke="#b026ff" />
+                <line x1="32" y1="25" x2="68" y2="25" stroke="#00ff88" stroke-dasharray="3 3"/>
+                <line x1="50" y1="55" x2="50" y2="55" stroke="#00ff88"/>
+                <line x1="32" y1="85" x2="68" y2="85" stroke="#00ff88" stroke-dasharray="3 3"/>
+                <line x1="32" y1="115" x2="68" y2="115" stroke="#00ff88" stroke-dasharray="3 3"/>
+                <line x1="32" y1="175" x2="68" y2="175" stroke="#00ff88" stroke-dasharray="3 3"/>
+            </svg>
+            <!-- Fosil Ammonite SVG -->
+            <svg class="w-56 h-56 text-cyber-purple animate-spin-slow hidden md:block" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M50,50 m0,-40 a40,40 0 1,1 -35,20 a30,30 0 1,1 25,15 a20,20 0 1,1 -15,-10 a10,10 0 1,1 8,5" />
+                <circle cx="50" cy="50" r="44" stroke-dasharray="4 4" stroke="#00f0ff"/>
+            </svg>
+        </div>
+
+        <div class="max-w-4xl w-full glass-panel rounded-3xl p-6 sm:p-10 shadow-2xl relative z-10 border border-cyber-blue/40">
+            <!-- Header Ikon Sains -->
+            <div class="flex justify-center items-center gap-4 mb-4">
+                <span class="px-3 py-1 rounded-full text-xs font-display tracking-widest bg-cyber-blue/10 text-cyber-blue border border-cyber-blue/40">🧬 GENETIKA & EVOLUSI SMA</span>
+                <span class="px-3 py-1 rounded-full text-xs font-display tracking-widest bg-cyber-green/10 text-cyber-green border border-cyber-green/40">100 SOAL HOTS</span>
+            </div>
+
+            <!-- Judul Besar -->
+            <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-black text-center tracking-tight bg-gradient-to-r from-cyber-blue via-white to-cyber-purple bg-clip-text text-transparent pb-2">
+                EVOLUTION TIC TAC TOE DUEL
+            </h1>
+            <p class="text-center text-cyber-green font-display text-sm sm:text-lg tracking-wider uppercase mb-6 neon-text-green">
+                Biology Battle – Tantang Pengetahuanmu tentang Evolusi!
+            </p>
+
+            <!-- Ilustrasi Simbol Biologi & Pohon Filogeni Mini -->
+            <div class="grid grid-cols-4 gap-3 max-w-lg mx-auto mb-8 text-center">
+                <div class="bg-cyber-dark/90 border border-cyber-blue/30 rounded-2xl p-3 flex flex-col items-center">
+                    <span class="text-2xl mb-1">🧬</span>
+                    <span class="text-[11px] text-slate-300 font-semibold">Mutasi DNA</span>
+                </div>
+                <div class="bg-cyber-dark/90 border border-cyber-purple/30 rounded-2xl p-3 flex flex-col items-center">
+                    <span class="text-2xl mb-1">🐚</span>
+                    <span class="text-[11px] text-slate-300 font-semibold">Rekaman Fosil</span>
+                </div>
+                <div class="bg-cyber-dark/90 border border-cyber-green/30 rounded-2xl p-3 flex flex-col items-center">
+                    <span class="text-2xl mb-1">🌿</span>
+                    <span class="text-[11px] text-slate-300 font-semibold">Filogeni</span>
+                </div>
+                <div class="bg-cyber-dark/90 border border-pink-500/30 rounded-2xl p-3 flex flex-col items-center">
+                    <span class="text-2xl mb-1">🦎</span>
+                    <span class="text-[11px] text-slate-300 font-semibold">Seleksi Alam</span>
+                </div>
+            </div>
+
+            <!-- Input Nama Pemain -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+                <!-- Player 1 -->
+                <div class="bg-cyber-dark/90 p-5 rounded-2xl border-2 border-cyber-blue/50 focus-within:border-cyber-blue transition">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="input-p1" class="font-display font-bold text-cyber-blue text-sm tracking-wider">PLAYER 1</label>
+                        <span class="w-8 h-8 rounded-lg bg-cyber-blue/20 text-cyber-blue font-display font-black flex items-center justify-center text-lg border border-cyber-blue">X</span>
+                    </div>
+                    <input type="text" id="input-p1" maxlength="18" placeholder="Masukkan nama Player 1..." 
+                        class="w-full bg-cyber-black/80 text-white px-4 py-3 rounded-xl border border-slate-700 focus:outline-none focus:border-cyber-blue font-semibold placeholder-slate-500">
+                </div>
+
+                <!-- Player 2 -->
+                <div class="bg-cyber-dark/90 p-5 rounded-2xl border-2 border-cyber-purple/50 focus-within:border-cyber-purple transition">
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="input-p2" class="font-display font-bold text-cyber-purple text-sm tracking-wider">PLAYER 2</label>
+                        <span class="w-8 h-8 rounded-lg bg-cyber-purple/20 text-cyber-purple font-display font-black flex items-center justify-center text-lg border border-cyber-purple">O</span>
+                    </div>
+                    <input type="text" id="input-p2" maxlength="18" placeholder="Masukkan nama Player 2..." 
+                        class="w-full bg-cyber-black/80 text-white px-4 py-3 rounded-xl border border-slate-700 focus:outline-none focus:border-cyber-purple font-semibold placeholder-slate-500">
+                </div>
+            </div>
+
+            <!-- Cek Sesi Tersimpan -->
+            <div id="resume-banner" class="hidden mb-6 p-4 rounded-2xl bg-cyber-green/10 border border-cyber-green/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="text-sm text-cyber-green">
+                    <strong>Sesi Pertandingan Tersimpan Ditemukan!</strong> Lanjutkan duel sebelumnya atau mulai baru.
+                </div>
+                <button id="btn-resume-saved" class="px-4 py-2 rounded-xl bg-cyber-green text-black font-display font-bold text-xs hover:brightness-110 transition whitespace-nowrap">
+                    LANJUTKAN SESI LAMA
+                </button>
+            </div>
+
+            <!-- Tombol Mulai Permainan -->
+            <div class="flex flex-col items-center gap-4 mb-8">
+                <button id="btn-start-game" disabled
+                    class="w-full sm:w-auto px-10 py-4 rounded-2xl font-display font-black text-lg tracking-wider transition-all duration-300 disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-cyber-blue via-indigo-500 to-cyber-purple text-white shadow-lg enabled:hover:scale-105 enabled:animate-pulse-glow">
+                    🚀 MULAI PERMAINAN
+                </button>
+                <span id="start-hint" class="text-xs text-slate-400">Isi kedua nama pemain terlebih dahulu untuk mengaktifkan tombol mulai.</span>
+            </div>
+
+            <!-- Petunjuk Singkat Cara Bermain -->
+            <div class="bg-cyber-black/60 rounded-2xl p-5 border border-slate-800">
+                <h3 class="font-display text-sm font-bold text-cyber-blue mb-3 flex items-center gap-2">
+                    <span>⚡</span> ATURAN & MEKANISME DUEL EVOLUSI
+                </h3>
+                <ul class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs sm:text-sm text-slate-300">
+                    <li class="flex items-start gap-2"><span class="text-cyber-green font-bold">1.</span> Pilih kotak pada papan 3×3 dan jawab soal Evolusi dalam <strong>30 detik (Time Attack)</strong>.</li>
+                    <li class="flex items-start gap-2"><span class="text-cyber-green font-bold">2.</span> Jawaban benar (+10 poin) menguasai kotak (<strong>Steal the Box</strong>). Jawaban salah tidak menguasai kotak & dapat direbut lawan!</li>
+                    <li class="flex items-start gap-2"><span class="text-cyber-green font-bold">3.</span> Susun 3 simbol segaris untuk menang ronde (+20 poin garis +10 poin menang ronde).</li>
+                    <li class="flex items-start gap-2"><span class="text-cyber-green font-bold">4.</span> Gunakan Power-Up <strong>50:50</strong> & <strong>Double Point (2×)</strong> secara strategis untuk mengunci gelar <em>Evolution Champion</em>!</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. HALAMAN ARENA PERTANDINGAN ==================== -->
+    <div id="screen-game" class="hidden min-h-screen flex flex-col p-3 sm:p-5 max-w-7xl mx-auto w-full gap-4">
+        
+        <!-- Top Bar: Kontrol Pertandingan & Status Global -->
+        <header class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyber-blue to-cyber-purple flex items-center justify-center font-display font-black text-black text-xl">
+                    🧬
+                </div>
+                <div>
+                    <h2 class="font-display font-bold text-sm sm:text-base text-white tracking-wide">EVOLUTION TIC TAC TOE DUEL</h2>
+                    <div class="flex items-center gap-3 text-xs text-slate-400">
+                        <span>Ronde <strong id="hud-round" class="text-cyber-blue">1</strong></span>
+                        <span>•</span>
+                        <span>Progres Bank Soal: <strong id="hud-total-answered" class="text-cyber-green">0</strong> / 100</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Kontrol (Suara, Pause, Akhiri/Lihat Hasil, Ulangi) -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="btn-sound-toggle" class="p-2.5 rounded-xl bg-cyber-dark border border-slate-700 hover:border-cyber-blue text-xs font-semibold flex items-center gap-1.5 transition" title="Suara Efek">
+                    <span id="sound-icon">🔊</span> <span class="hidden sm:inline">Suara</span>
+                </button>
+                <button id="btn-pause" class="px-3.5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 hover:bg-amber-500/30 font-display font-bold text-xs transition">
+                    ⏸ PAUSE
+                </button>
+                <button id="btn-finish-early" class="px-3.5 py-2.5 rounded-xl bg-cyber-purple/20 border border-cyber-purple/50 text-cyber-purple hover:bg-cyber-purple/30 font-display font-bold text-xs transition">
+                    🏆 AKHIRI & HASIL
+                </button>
+                <button id="btn-reset-confirm" class="px-3.5 py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-300 hover:bg-rose-500/30 font-display font-bold text-xs transition">
+                    🔄 ULANGI
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Arena Grid: Player 1 Panel | Papan 3x3 | Player 2 Panel -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+            
+            <!-- PANEL PLAYER 1 (Kiri) -->
+            <section id="panel-p1" class="lg:col-span-3 glass-panel rounded-3xl p-4 sm:p-5 border-2 border-cyber-blue transition-all duration-300">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="px-2.5 py-1 rounded-lg bg-cyber-blue/20 text-cyber-blue font-display font-bold text-xs">PLAYER 1 (X)</span>
+                    <span id="p1-turn-badge" class="px-2.5 py-1 rounded-full bg-cyber-green text-black font-display font-black text-[10px] animate-pulse">GILIRAN ANDA</span>
+                </div>
+                <h3 id="p1-name-display" class="font-display text-xl sm:text-2xl font-black text-white truncate mb-1">Player 1</h3>
+                <div class="flex items-baseline gap-2 mb-4">
+                    <span id="p1-score" class="font-display text-4xl font-black text-cyber-blue neon-text-blue">0</span>
+                    <span class="text-xs text-slate-400 font-semibold">POIN</span>
+                </div>
+
+                <!-- Statistik P1 -->
+                <div class="grid grid-cols-3 gap-2 bg-cyber-black/70 p-3 rounded-2xl border border-slate-800 mb-4 text-center">
+                    <div>
+                        <div class="text-[10px] text-slate-400">BENAR</div>
+                        <div id="p1-correct" class="font-display font-bold text-cyber-green text-sm">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400">SALAH</div>
+                        <div id="p1-wrong" class="font-display font-bold text-rose-400 text-sm">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400">AKURASI</div>
+                        <div id="p1-acc" class="font-display font-bold text-cyber-blue text-sm">0%</div>
+                    </div>
+                </div>
+
+                <!-- Info Ronde & Streak P1 -->
+                <div class="flex justify-between text-xs text-slate-300 mb-4 px-1">
+                    <span>🏆 Menang Ronde: <strong id="p1-rounds" class="text-white">0</strong></span>
+                    <span>🔥 Streak: <strong id="p1-streak" class="text-amber-400">0</strong>/3</span>
+                </div>
+
+                <!-- ABM Power-Ups Status P1 -->
+                <div class="space-y-2 mb-4">
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">SENJATA ABM TERSISA:</div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-cyber-dark p-2 rounded-xl border border-slate-700 flex items-center justify-between">
+                            <span>✂️ 50:50</span>
+                            <span id="p1-pu-5050" class="font-display font-bold text-cyber-blue">2x</span>
+                        </div>
+                        <div class="bg-cyber-dark p-2 rounded-xl border border-slate-700 flex items-center justify-between">
+                            <span>⚡ 2x Poin</span>
+                            <span id="p1-pu-double" class="font-display font-bold text-cyber-purple">2x</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Achievement Badges P1 -->
+                <div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider mb-2">BADGES DIPEROLEH:</div>
+                    <div id="p1-badges" class="flex flex-wrap gap-1.5 min-h-[32px]">
+                        <span class="text-xs text-slate-500 italic">Belum ada badge</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PAPAN TIC TAC TOE 3X3 (Tengah) -->
+            <section class="lg:col-span-6 flex flex-col items-center justify-center glass-panel rounded-3xl p-4 sm:p-6">
+                <!-- Indikator Giliran Dinamis -->
+                <div id="turn-banner" class="w-full mb-5 py-3 px-4 rounded-2xl bg-gradient-to-r from-cyber-blue/20 via-cyber-dark to-cyber-blue/20 border border-cyber-blue/50 text-center">
+                    <span class="text-xs font-display tracking-widest text-slate-300 block">GILIRAN MEMILIH KOTAK</span>
+                    <span id="active-player-banner" class="font-display text-lg sm:text-xl font-black text-cyber-blue neon-text-blue">PLAYER 1 (X)</span>
+                </div>
+
+                <!-- Grid 3x3 -->
+                <div id="ttt-board" class="grid grid-cols-3 gap-3 sm:gap-4 w-full max-w-[420px] mx-auto mb-5">
+                    <!-- 9 Kotak di-render melalui JavaScript -->
+                </div>
+
+                <!-- Status Bawah Papan -->
+                <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-800 pt-3">
+                    <span>💡 Klik kotak kosong untuk memicu tantangan soal!</span>
+                    <span>Soal Tersisa: <strong id="hud-remaining" class="text-white">100</strong></span>
+                </div>
+            </section>
+
+            <!-- PANEL PLAYER 2 (Kanan) -->
+            <section id="panel-p2" class="lg:col-span-3 glass-panel rounded-3xl p-4 sm:p-5 border-2 border-slate-800 opacity-80 transition-all duration-300">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="px-2.5 py-1 rounded-lg bg-cyber-purple/20 text-cyber-purple font-display font-bold text-xs">PLAYER 2 (O)</span>
+                    <span id="p2-turn-badge" class="hidden px-2.5 py-1 rounded-full bg-cyber-green text-black font-display font-black text-[10px] animate-pulse">GILIRAN ANDA</span>
+                </div>
+                <h3 id="p2-name-display" class="font-display text-xl sm:text-2xl font-black text-white truncate mb-1">Player 2</h3>
+                <div class="flex items-baseline gap-2 mb-4">
+                    <span id="p2-score" class="font-display text-4xl font-black text-cyber-purple neon-text-purple">0</span>
+                    <span class="text-xs text-slate-400 font-semibold">POIN</span>
+                </div>
+
+                <!-- Statistik P2 -->
+                <div class="grid grid-cols-3 gap-2 bg-cyber-black/70 p-3 rounded-2xl border border-slate-800 mb-4 text-center">
+                    <div>
+                        <div class="text-[10px] text-slate-400">BENAR</div>
+                        <div id="p2-correct" class="font-display font-bold text-cyber-green text-sm">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400">SALAH</div>
+                        <div id="p2-wrong" class="font-display font-bold text-rose-400 text-sm">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400">AKURASI</div>
+                        <div id="p2-acc" class="font-display font-bold text-cyber-purple text-sm">0%</div>
+                    </div>
+                </div>
+
+                <!-- Info Ronde & Streak P2 -->
+                <div class="flex justify-between text-xs text-slate-300 mb-4 px-1">
+                    <span>🏆 Menang Ronde: <strong id="p2-rounds" class="text-white">0</strong></span>
+                    <span>🔥 Streak: <strong id="p2-streak" class="text-amber-400">0</strong>/3</span>
+                </div>
+
+                <!-- ABM Power-Ups Status P2 -->
+                <div class="space-y-2 mb-4">
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider">SENJATA ABM TERSISA:</div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-cyber-dark p-2 rounded-xl border border-slate-700 flex items-center justify-between">
+                            <span>✂️ 50:50</span>
+                            <span id="p2-pu-5050" class="font-display font-bold text-cyber-blue">2x</span>
+                        </div>
+                        <div class="bg-cyber-dark p-2 rounded-xl border border-slate-700 flex items-center justify-between">
+                            <span>⚡ 2x Poin</span>
+                            <span id="p2-pu-double" class="font-display font-bold text-cyber-purple">2x</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Achievement Badges P2 -->
+                <div>
+                    <div class="text-[11px] font-display text-slate-400 tracking-wider mb-2">BADGES DIPEROLEH:</div>
+                    <div id="p2-badges" class="flex flex-wrap gap-1.5 min-h-[32px]">
+                        <span class="text-xs text-slate-500 italic">Belum ada badge</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== 3. MODAL TANTANGAN SOAL & ABM ==================== -->
+    <div id="modal-question" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="glass-panel max-w-3xl w-full rounded-3xl p-5 sm:p-7 border-2 border-cyber-blue shadow-2xl my-auto">
+            <!-- Header Modal Soal -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800 mb-4">
+                <div>
+                    <span id="q-topic-badge" class="px-3 py-1 rounded-full text-[11px] font-display font-bold bg-cyber-purple/20 text-cyber-purple border border-cyber-purple/40">
+                        TOPIK EVOLUSI
+                    </span>
+                    <span id="q-box-label" class="ml-2 text-xs text-slate-400 font-display">KOTAK #1</span>
+                </div>
+
+                <!-- Timer Time Attack 30 Detik -->
+                <div class="flex items-center gap-2 bg-cyber-black px-4 py-1.5 rounded-full border border-slate-700">
+                    <span class="text-sm">⏱️</span>
+                    <span id="q-timer" class="font-display font-black text-lg text-cyber-green">30</span>
+                    <span class="text-xs text-slate-400">detik</span>
+                </div>
+            </div>
+
+            <!-- Baris Aktivasi ABM Power-Up Sebelum Menjawab -->
+            <div id="abm-controls" class="flex flex-wrap items-center justify-between gap-2 bg-cyber-dark/90 p-3 rounded-2xl border border-slate-800 mb-4">
+                <span class="text-xs font-display text-slate-300">⚡ AKTIFKAN POWER-UP:</span>
+                <div class="flex flex-wrap gap-2">
+                    <button id="btn-use-5050" class="px-3 py-1.5 rounded-xl bg-cyber-blue/20 hover:bg-cyber-blue/30 border border-cyber-blue text-cyber-blue font-display font-bold text-xs transition disabled:opacity-30 disabled:cursor-not-allowed">
+                        ✂️ 50:50 ELIMINASI (<span id="modal-5050-count">2</span>)
+                    </button>
+                    <button id="btn-use-double" class="px-3 py-1.5 rounded-xl bg-cyber-purple/20 hover:bg-cyber-purple/30 border border-cyber-purple text-cyber-purple font-display font-bold text-xs transition disabled:opacity-30 disabled:cursor-not-allowed">
+                        🔥 DOUBLE POINT 2X (<span id="modal-double-count">2</span>)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Teks Pertanyaan -->
+            <div class="mb-5">
+                <p id="q-text" class="text-base sm:text-lg font-semibold text-white leading-relaxed">
+                    Memuat pertanyaan...
+                </p>
+            </div>
+
+            <!-- 5 Pilihan Jawaban A, B, C, D, E -->
+            <div id="q-options" class="space-y-2.5 mb-5">
+                <!-- Diisi dinamis oleh JS -->
+            </div>
+
+            <!-- Area Umpan Balik & Pembahasan (Muncul setelah menjawab) -->
+            <div id="q-feedback-area" class="hidden rounded-2xl p-4 sm:p-5 border mb-4">
+                <div class="flex items-center gap-3 mb-2">
+                    <span id="q-feedback-icon" class="text-2xl">✅</span>
+                    <h4 id="q-feedback-title" class="font-display font-black text-lg">BENAR!</h4>
+                </div>
+                <p id="q-explanation" class="text-sm text-slate-200 leading-relaxed mb-4"></p>
+                <div class="flex justify-end">
+                    <button id="btn-next-turn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyber-blue to-cyber-green text-black font-display font-black text-sm hover:brightness-110 transition">
+                        LANJUTKAN GILIRAN ➔
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. MODAL SELESAI RONDE ==================== -->
+    <div id="modal-round-end" class="hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 border-2 border-cyber-green text-center shadow-2xl">
+            <div class="text-5xl mb-3">🏆</div>
+            <h3 id="round-result-title" class="font-display text-2xl sm:text-3xl font-black text-cyber-green neon-text-green mb-2">
+                RONDE SELESAI!
+            </h3>
+            <p id="round-result-desc" class="text-slate-300 text-sm mb-6">
+                Pemenang ronde mendapatkan bonus +20 poin garis & +10 poin kemenangan ronde!
+            </p>
+
+            <!-- Skor Sementara -->
+            <div class="grid grid-cols-2 gap-4 bg-cyber-black/80 p-4 rounded-2xl border border-slate-800 mb-6">
+                <div>
+                    <div id="round-p1-name" class="text-xs font-display text-cyber-blue truncate">Player 1</div>
+                    <div id="round-p1-score" class="font-display text-3xl font-black text-white mt-1">0</div>
+                </div>
+                <div>
+                    <div id="round-p2-name" class="text-xs font-display text-cyber-purple truncate">Player 2</div>
+                    <div id="round-p2-score" class="font-display text-3xl font-black text-white mt-1">0</div>
+                </div>
+            </div>
+
+            <button id="btn-continue-round" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyber-blue to-cyber-purple font-display font-black text-white text-base hover:scale-105 transition">
+                LANJUTKAN RONDE BERIKUTNYA ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 5. MODAL PAUSE & KONFIRMASI ==================== -->
+    <div id="modal-pause" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-8 border border-amber-400/50 text-center">
+            <div class="text-5xl mb-3">⏸️</div>
+            <h3 class="font-display text-2xl font-black text-amber-400 mb-2">PERMAINAN DIJEDA</h3>
+            <p class="text-sm text-slate-300 mb-6">Timer dihentikan sementara. Siap melanjutkan pertarungan evolusi?</p>
+            <button id="btn-resume-game" class="w-full py-3.5 rounded-2xl bg-amber-400 text-black font-display font-black text-base hover:brightness-110 transition">
+                ▶️ LANJUTKAN PERMAINAN
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Ulangi / Akhiri -->
+    <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-7 border border-rose-500/50 text-center">
+            <h3 id="confirm-title" class="font-display text-xl font-black text-white mb-2">Konfirmasi</h3>
+            <p id="confirm-msg" class="text-sm text-slate-300 mb-6">Apakah Anda yakin?</p>
+            <div class="flex gap-3">
+                <button id="btn-confirm-cancel" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-200 font-display font-bold text-xs hover:bg-slate-700">BATAL</button>
+                <button id="btn-confirm-ok" class="flex-1 py-3 rounded-xl bg-rose-600 text-white font-display font-bold text-xs hover:bg-rose-500">YA, LANJUTKAN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. HALAMAN AKHIR (VICTORY / SUMMARY) ==================== -->
+    <div id="screen-end" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-8">
+        <div class="glass-panel max-w-5xl w-full rounded-3xl p-6 sm:p-10 border-2 border-cyber-green shadow-2xl text-center relative overflow-hidden">
+            
+            <!-- Animasi Trofi -->
+            <div class="text-6xl sm:text-7xl mb-3 animate-bounce inline-block">🏆</div>
+            <div class="inline-block px-4 py-1 rounded-full bg-cyber-green/20 border border-cyber-green text-cyber-green font-display font-black text-xs tracking-widest mb-2">
+                GELAR TERTINGGI: EVOLUTION CHAMPION
+            </div>
+
+            <h1 id="end-winner-title" class="font-display text-3xl sm:text-5xl font-black text-white neon-text-blue mb-2">
+                PEMENANG: PLAYER 1
+            </h1>
+            <p id="end-motivation" class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto mb-8">
+                Luar biasa! Pemahaman kalian tentang seleksi alam, spesiasi, dan genetika populasi membuktikan bahwa adaptasi intelektual adalah kunci bertahan hidup!
+            </p>
+
+            <!-- Perbandingan Statistik Kedua Pemain -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 text-left">
+                <!-- Kartu Akhir P1 -->
+                <div id="end-card-p1" class="bg-cyber-dark/90 rounded-2xl p-6 border-2 border-cyber-blue">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="font-display font-black text-xl text-cyber-blue" id="end-p1-name">Player 1</span>
+                        <span class="px-3 py-1 rounded-lg bg-cyber-blue/20 text-cyber-blue font-display font-bold text-xs">SIMBOL X</span>
+                    </div>
+                    <div class="font-display text-4xl font-black text-white mb-4"><span id="end-p1-score">0</span> <span class="text-sm text-slate-400">POIN</span></div>
+                    <ul class="space-y-2 text-sm text-slate-300 border-t border-slate-800 pt-3">
+                        <li class="flex justify-between"><span>Jawaban Benar:</span> <strong id="end-p1-correct" class="text-cyber-green">0</strong></li>
+                        <li class="flex justify-between"><span>Jawaban Salah:</span> <strong id="end-p1-wrong" class="text-rose-400">0</strong></li>
+                        <li class="flex justify-between"><span>Persentase Ketepatan:</span> <strong id="end-p1-acc" class="text-cyber-blue">0%</strong></li>
+                        <li class="flex justify-between"><span>Kemenangan Ronde:</span> <strong id="end-p1-rounds" class="text-white">0</strong></li>
+                        <li class="flex justify-between"><span>Total Poin Bonus:</span> <strong id="end-p1-bonus" class="text-amber-400">0</strong></li>
+                    </ul>
+                    <div class="mt-4 pt-3 border-t border-slate-800">
+                        <div class="text-xs text-slate-400 mb-1.5">Badges Diraih:</div>
+                        <div id="end-p1-badges" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- Kartu Akhir P2 -->
+                <div id="end-card-p2" class="bg-cyber-dark/90 rounded-2xl p-6 border-2 border-cyber-purple">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="font-display font-black text-xl text-cyber-purple" id="end-p2-name">Player 2</span>
+                        <span class="px-3 py-1 rounded-lg bg-cyber-purple/20 text-cyber-purple font-display font-bold text-xs">SIMBOL O</span>
+                    </div>
+                    <div class="font-display text-4xl font-black text-white mb-4"><span id="end-p2-score">0</span> <span class="text-sm text-slate-400">POIN</span></div>
+                    <ul class="space-y-2 text-sm text-slate-300 border-t border-slate-800 pt-3">
+                        <li class="flex justify-between"><span>Jawaban Benar:</span> <strong id="end-p2-correct" class="text-cyber-green">0</strong></li>
+                        <li class="flex justify-between"><span>Jawaban Salah:</span> <strong id="end-p2-wrong" class="text-rose-400">0</strong></li>
+                        <li class="flex justify-between"><span>Persentase Ketepatan:</span> <strong id="end-p2-acc" class="text-cyber-purple">0%</strong></li>
+                        <li class="flex justify-between"><span>Kemenangan Ronde:</span> <strong id="end-p2-rounds" class="text-white">0</strong></li>
+                        <li class="flex justify-between"><span>Total Poin Bonus:</span> <strong id="end-p2-bonus" class="text-amber-400">0</strong></li>
+                    </ul>
+                    <div class="mt-4 pt-3 border-t border-slate-800">
+                        <div class="text-xs text-slate-400 mb-1.5">Badges Diraih:</div>
+                        <div id="end-p2-badges" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tombol Aksi Akhir -->
+            <div class="flex flex-wrap justify-center gap-4">
+                <button id="btn-play-again" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-cyber-blue to-cyber-purple text-white font-display font-black text-base hover:scale-105 transition shadow-lg">
+                    🔄 MAIN LAGI (RESET SESI)
+                </button>
+                <button id="btn-toggle-review" class="px-8 py-4 rounded-2xl bg-cyber-dark border border-cyber-green text-cyber-green font-display font-black text-base hover:bg-cyber-green/10 transition">
+                    📊 LIHAT DETAIL RIWAYAT SOAL
+                </button>
+            </div>
+
+            <!-- Panel Riwayat Soal Terjawab (Expandable) -->
+            <div id="end-history-panel" class="hidden mt-8 text-left bg-cyber-black/80 rounded-2xl p-5 border border-slate-800 max-h-96 overflow-y-auto">
+                <h4 class="font-display font-bold text-cyber-blue mb-3">RIWAYAT JAWABAN PERTANDINGAN</h4>
+                <div id="end-history-list" class="space-y-3 text-xs sm:text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SCRIPT LOGIKA & BANK 100 SOAL EVOLUSI ==================== -->
+    <script>
+        /**
+         * BANK SOAL EVOLUSI BIOLOGI SMA KELAS XII (100 SOAL LENGKAP)
+         * Kategori:
+         * A: Konsep Dasar Evolusi (10)
+         * B: Sejarah Perkembangan Teori Evolusi (10)
+         * C: Teori Lamarck, Weismann, Darwin, Wallace (15)
+         * D: Bukti-Bukti Evolusi (15)
+         * E: Mekanisme Evolusi (15)
+         * F: Spesiasi & Isolasi Reproduksi (10)
+         * G: Evolusi Manusia & Primata (10)
+         * H: Hukum Hardy-Weinberg & Frekuensi Alel (10)
+         * I: Analisis Fenomena Evolusi Sehari-hari (5)
+         */
+        const QUESTION_BANK = [
+            // --- A. PENGERTIAN & KONSEP DASAR EVOLUSI (10 SOAL) ---
+            { id: 1, topic: "A. Konsep Dasar Evolusi", q: "Dalam biologi modern, unit terkecil yang mengalami perubahan evolusioner dari generasi ke generasi adalah...", opts: ["Individu organisme tunggal", "Populasi dalam suatu ekosistem", "Sel somatik organisme", "Komunitas lintas spesies", "Organel sel pembawa enzim"], ans: 1, exp: "Evolusi didefinisikan sebagai perubahan frekuensi alel dalam suatu populasi dari waktu ke waktu; individu tidak berevolusi selama hidupnya, melainkan populasi." },
+            { id: 2, topic: "A. Konsep Dasar Evolusi", q: "Manakah pernyataan yang paling tepat menggambarkan perbedaan mendasar antara mikroevolusi dan makroevolusi?", opts: ["Mikroevolusi terjadi pada hewan kecil, makroevolusi pada hewan besar", "Mikroevolusi adalah perubahan frekuensi alel dalam populasi, sedangkan makroevolusi mencakup pembentukan taksa baru di atas tingkat spesies", "Mikroevolusi tidak melibatkan mutasi, sedangkan makroevolusi selalu akibat bencana alam", "Mikroevolusi hanya terjadi di laboratorium, makroevolusi hanya di alam liar", "Mikroevolusi berlangsung jutaan tahun, makroevolusi dalam satu generasi"], ans: 1, exp: "Mikroevolusi merupakan perubahan skala kecil pada frekuensi gen dalam satu populasi, sementara akumulasinya dalam skala geologis menghasilkan makroevolusi (spesiasi dan kelompok takson baru)." },
+            { id: 3, topic: "A. Konsep Dasar Evolusi", q: "Sebuah populasi burung pipit di pulau terpencil memiliki variasi ukuran paruh. Setelah kemarau panjang menyisakan biji-bijian bercangkang keras, burung berparuh tebal mendominasi generasi berikutnya. Fenomena ini menunjukkan bahwa evolusi bekerja melalui...", opts: ["Perubahan langsung struktur paruh individu saat berusaha memecah biji", "Perbedaan keberhasilan reproduksi antarindividu dengan variasi sifat terwariskan", "Keinginan sadar burung untuk menumbuhkan paruh yang lebih kuat", "Penghilangan seluruh variasi genetik dalam satu musim", "Pewarisan sifat yang diperoleh akibat latihan otot paruh"], ans: 1, exp: "Seleksi alam bekerja pada variasi fenotipe yang dapat diwariskan; individu dengan sifat adaptif memiliki kelulushidupan dan keberhasilan reproduksi (fitness) lebih tinggi." },
+            { id: 4, topic: "A. Konsep Dasar Evolusi", q: "Konsep 'Fitness' dalam biologi evolusioner diukur berdasarkan...", opts: ["Kekuatan fisik dan ukuran tubuh maksimal suatu individu", "Umur panjang suatu organisme dibandingkan anggota populasi lainnya", "Kontribusi genetik relatif yang diwariskan individu kepada generasi berikutnya", "Kecepatan bergerak dalam menghindari predator", "Kemampuan individu beradaptasi secara fisiologis tanpa menghasilkan keturunan"], ans: 2, exp: "Dalam evolusi, biological fitness adalah keberhasilan relatif suatu genotipe/fenotipe dalam bertahan hidup dan mewariskan alelnya ke generasi mendatang." },
+            { id: 5, topic: "A. Konsep Dasar Evolusi", q: "Mengapa evolusi sering disebut sebagai proses yang tidak memiliki tujuan akhir (non-teleologis)?", opts: ["Karena mutasi terjadi secara terarah sesuai kebutuhan lingkungan", "Karena variasi genetik muncul secara acak dan lingkungan menyeleksi varian yang cocok saat itu saja", "Karena semua makhluk hidup pasti akan menjadi manusia", "Karena lingkungan di bumi tidak pernah mengalami perubahan", "Karena gen selalu mempertahankan struktur aslinya tanpa perubahan"], ans: 1, exp: "Evolusi tidak merencanakan masa depan; mutasi berlangsung acak dan seleksi alam hanya menyaring varian yang menguntungkan pada kondisi lingkungan saat itu." },
+            { id: 6, topic: "A. Konsep Dasar Evolusi", q: "Evolusi progresif dan evolusi regresif dibedakan berdasarkan hasil adaptasinya. Contoh evolusi regresif yang tepat adalah...", opts: ["Perkembangan otak primata menuju manusia modern", "Hilangnya fungsi penglihatan pada ikan gua yang hidup di kegelapan total", "Munculnya sayap pada serangga purba", "Perkembangan sirip paus dari tungkai mamalia darat", "Terbentuknya nektar pada bunga untuk menarik serangga penyerbuk"], ans: 1, exp: "Evolusi regresif (degeneratif) terjadi ketika suatu struktur atau fungsi organ mengalami reduksi karena tidak lagi memberikan keuntungan selektif di lingkungan tertentu, seperti mata ikan gua." },
+            { id: 7, topic: "A. Konsep Dasar Evolusi", q: "Jika suatu populasi klon bakteri bereproduksi secara aseksual tanpa ada mutasi maupun transfer gen horizontal sama sekali, apa yang terjadi pada laju evolusinya?", opts: ["Evolusi berlangsung sangat cepat karena pembelahan sel singkat", "Tidak terjadi evolusi karena tidak ada variasi genetik untuk diseleksi", "Bakteri langsung membentuk spesies baru dalam beberapa jam", "Seleksi alam tetap menghasilkan fenotipe baru setiap generasi", "Hanyutan genetik akan menciptakan alel-alel baru"], ans: 1, exp: "Variasi genetik adalah bahan baku utama evolusi. Tanpa variasi genetik antarindividu dalam populasi, seleksi alam maupun hanyutan genetik tidak dapat mengubah komposisi genetik populasi." },
+            { id: 8, topic: "A. Konsep Dasar Evolusi", q: "Pernyataan berikut yang BUKAN merupakan prinsip dasar evolusi biologi adalah...", opts: ["Spesies yang ada saat ini berasal dari nenek moyang bersama di masa lalu", "Perubahan komposisi genetik populasi terjadi lintas generasi", "Individu mampu mengubah DNA-nya secara sengaja agar tahan terhadap racun", "Lingkungan berperan sebagai agen penyeleksi fenotipe", "Isolasi populasi dapat memicu divergensi genetik"], ans: 2, exp: "Organisme tidak dapat mengubah urutan DNA-nya secara sadar atau sengaja untuk merespons tekanan lingkungan." },
+            { id: 9, topic: "A. Konsep Dasar Evolusi", q: "Dalam pohon filogenetik, titik percabangan (node) merepresentasikan...", opts: ["Spesies yang telah punah tanpa keturunan", "Nenek moyang bersama paling terkini dari garis keturunan yang bercabang", "Perubahan iklim ekstrem di masa lampau", "Individu tertua dalam satu populasi", "Mutasi tunggal yang terjadi pada satu individu"], ans: 1, exp: "Setiap titik percabangan (node) pada pohon filogeni menunjukkan nenek moyang bersama (common ancestor) sebelum dua garis keturunan berdivergensi." },
+            { id: 10, topic: "A. Konsep Dasar Evolusi", q: "Fenomena koevolusi terjadi ketika dua spesies saling memengaruhi evolusi satu sama lain secara timbal balik. Contoh paling tepat adalah...", opts: ["Beruang kutub dan penguin yang sama-sama hidup di daerah dingin", "Bunga anggrek bernektar dalam dengan ngengat berprobosis sangat panjang", "Kucing rumah dan harimau yang memiliki nenek moyang sama", "Hiu dan lumba-lumba yang memiliki bentuk tubuh hidrodinamis", "Kaktus di Amerika dan Euphorbia di Afrika yang sama-sama berduri"], ans: 1, exp: "Koevolusi terjadi pada interaksi ekologis erat (seperti penyerbukan spesifik antara anggrek dan ngengat), di mana perubahan adaptif pada satu spesies memicu seleksi adaptif pada spesies pasangannya." },
+
+            // --- B. SEJARAH PERKEMBANGAN TEORI EVOLUSI (10 SOAL) ---
+            { id: 11, topic: "B. Sejarah Teori Evolusi", q: "Pemikiran Aristoteles tentang 'Scala Naturae' (Tangga Alam) sempat menghambat perkembangan teori evolusi selama berabad-abad karena...", opts: ["Menyatakan bahwa semua makhluk hidup terus berubah setiap tahun", "Menganggap spesies bersifat tetap, tidak berubah, dan tersusun dalam hierarki statis", "Mengajarkan bahwa manusia berasal dari primata air", "Menolak keberadaan fosil di lapisan batuan", "Menyatakan bumi berusia miliaran tahun"], ans: 1, exp: "Scala Naturae memandang setiap bentuk kehidupan memiliki tempat permanen yang tidak pernah berubah sejak penciptaannya (fiksisme)." },
+            { id: 12, topic: "B. Sejarah Teori Evolusi", q: "Georges Cuvier menjelaskan keberadaan fosil-fosil organisme purba yang berbeda di setiap lapisan batuan sedimen melalui teori...", opts: ["Uniformitarianisme", "Katastrofisme", "Endosimbiosis", "Abiogenesis", "Pangenesis"], ans: 1, exp: "Cuvier mengajukan teori katastrofisme: setiap batas lapisan batuan mencerminkan bencana alam besar yang memusnahkan spesies lokal, lalu wilayah itu diisi kembali oleh spesies dari daerah lain." },
+            { id: 13, topic: "B. Sejarah Teori Evolusi", q: "Gagasan geologi James Hutton dan Charles Lyell (Uniformitarianisme) sangat memengaruhi pemikiran evolusi Charles Darwin karena...", opts: ["Membuktikan bahwa bumi baru berusia 6.000 tahun", "Menunjukkan bahwa proses geologis lambat dalam waktu sangat panjang mampu menghasilkan perubahan besar", "Menjelaskan mekanisme pewarisan sifat melalui kromosom", "Menemukan fosil peralihan antara reptil dan burung", "Membantah adanya seleksi alam pada hewan ternak"], ans: 1, exp: "Prinsip uniformitarianisme Lyell menyatakan bahwa proses alam masa lalu sama dengan masa kini dan berlangsung jutaan tahun, memberi cukup waktu bagi evolusi biologis bertahap." },
+            { id: 14, topic: "B. Sejarah Teori Evolusi", q: "Esai Thomas Malthus tentang pertumbuhan populasi manusia menginspirasi Darwin dan Wallace dalam merumuskan konsep...", opts: ["Pewarisan sifat didapat", "Perjuangan untuk bertahan hidup (struggle for existence) akibat keterbatasan sumber daya", "Mutasi titik pada untai DNA", "Hanyutan genetik pada populasi kecil", "Keseimbangan frekuensi genotip"], ans: 1, exp: "Malthus menunjukkan populasi tumbuh secara eksponensial sementara pangan terbatas, sehingga memicu kompetisi ketat untuk bertahan hidup." },
+            { id: 15, topic: "B. Sejarah Teori Evolusi", q: "Carolus Linnaeus menyusun sistem klasifikasi binomial dan taksonomi bertingkat. Walaupun ia percaya spesies tidak berubah, sistemnya justru mendukung teori evolusi karena...", opts: ["Mengelompokkan organisme berdasarkan habitat tempat tinggalnya", "Menunjukkan pola kemiripan bertingkat yang mencerminkan kekerabatan evolusioner", "Hanya mengklasifikasikan organisme yang sudah punah", "Menggunakan analisis urutan basa nitrogen DNA", "Menyatukan tumbuhan dan hewan dalam satu kingdom"], ans: 1, exp: "Hierarki taksonomi Linnaeus (spesies, genus, famili, ordo, dst.) secara alami menggambarkan cabang-cabang pohon kekerabatan dari nenek moyang bersama." },
+            { id: 16, topic: "B. Sejarah Teori Evolusi", q: "Erasmus Darwin (kakek Charles Darwin) dalam karyanya 'Zoonomia' telah mengemukakan gagasan awal bahwa...", opts: ["Semua makhluk hidup berdarah panas berasal dari satu filamen hidup purba", "Gen terletak pada lokus tertentu di kromosom", "Fosil hanyalah batuan mineral tanpa asal-usul biologis", "Populasi tidak pernah mengalami persaingan", "Evolusi hanya terjadi pada tumbuhan berbiji"], ans: 0, exp: "Erasmus Darwin telah menduga adanya perubahan spesies dan nenek moyang bersama, meski belum menemukan mekanisme seleksi alam." },
+            { id: 17, topic: "B. Sejarah Teori Evolusi", q: "Sintesis Modern Evolusi (Neo-Darwinisme) pada abad ke-20 berhasil menyatukan teori seleksi alam Darwin dengan...", opts: ["Teori katastrofisme Cuvier", "Genetika Mendel, biologi populasi, dan paleontologi", "Teori use and disuse Lamarck", "Teori generasi spontan Aristoteles", "Teori kreasionisme statis"], ans: 1, exp: "Sintesis Modern (oleh Fisher, Haldane, Wright, Dobzhansky, Mayr) memadukan seleksi alam Darwin dengan hukum pewarisan Mendel dan genetika populasi." },
+            { id: 18, topic: "B. Sejarah Teori Evolusi", q: "Buku monumental Charles Darwin yang diterbitkan pada tahun 1859 dan menjadi tonggak utama biologi evolusioner berjudul...", opts: ["Philosophie Zoologique", "On the Origin of Species by Means of Natural Selection", "Principles of Geology", "Systema Naturae", "The Descent of Man"], ans: 1, exp: "'On the Origin of Species' terbit tahun 1859 menyajikan bukti luas evolusi dan mekanisme seleksi alam." },
+            { id: 19, topic: "B. Sejarah Teori Evolusi", q: "Makalah ilmiah bersama tentang teori evolusi melalui seleksi alam dipresentasikan di Linnean Society London pada tahun 1858 atas nama...", opts: ["Charles Darwin dan Jean-Baptiste Lamarck", "Charles Darwin dan Alfred Russel Wallace", "Gregor Mendel dan Charles Darwin", "Thomas Huxley dan Georges Cuvier", "August Weismann dan Charles Lyell"], ans: 1, exp: "Wallace mengirim naskah temuannya dari Ternate (Maluku) kepada Darwin, sehingga keduanya mempublikasikan teori seleksi alam secara bersamaan pada 1858." },
+            { id: 20, topic: "B. Sejarah Teori Evolusi", q: "Kontribusi utama Gregor Mendel yang baru disadari puluhan tahun kemudian untuk melengkapi teori Darwin adalah...", opts: ["Menjelaskan bagaimana variasi sifat diwariskan secara diskrit tanpa tercampur hilang", "Menemukan struktur heliks ganda DNA", "Menjelaskan pembentukan fosil di dasar laut", "Menghitung umur bumi menggunakan peluruhan radioaktif", "Membuktikan bahwa organ yang tidak dipakai akan menyusut"], ans: 0, exp: "Darwin semula kesulitan menjelaskan mengapa variasi tidak 'mencair' (blending inheritance); hukum Mendel membuktikan gen diwariskan sebagai unit diskrit yang tetap utuh." },
+
+            // --- C. TEORI LAMARCK, WEISMANN, DARWIN, DAN WALLACE (15 SOAL) ---
+            { id: 21, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Menurut teori Jean-Baptiste Lamarck, mekanisme evolusi leher jerapah terjadi karena...", opts: ["Jerapah berleher pendek mati kelaparan akibat seleksi alam", "Jerapah terus meregangkan lehernya untuk mencapai daun tinggi dan sifat leher panjang itu diwariskan ke anaknya", "Mutasi acak menghasilkan jerapah berleher panjang secara tiba-tiba", "Terjadi isolasi geografis antara jerapah hutan dan sabana", "Gen leher pendek mengalami hanyutan genetik"], ans: 1, exp: "Lamarck mengajukan hukum 'Use and Disuse' (organ yang sering dipakai berkembang) dan 'Inheritance of Acquired Characteristics' (sifat didapat selama hidup diwariskan)." },
+            { id: 22, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "August Weismann menguji teori pewarisan sifat didapat Lamarck dengan memotong ekor tikus selama lebih dari 20 generasi dan mengawinkannya. Hasil eksperimen ini membuktikan bahwa...", opts: ["Tikus generasi ke-21 lahir tanpa ekor sama sekali", "Ekor tikus generasi berikutnya tetap panjang normal karena perubahan sel somatik tidak diwariskan", "Tikus mengalami mutasi pada sel gametnya", "Lingkungan mampu mengubah DNA sel kelamin secara langsung", "Teori Lamarck sepenuhnya benar pada mamalia"], ans: 1, exp: "Weismann membuktikan teori plasma nutfah (germ plasm): perubahan pada sel tubuh (somatik) tidak memengaruhi informasi genetik pada sel kelamin (gamet)." },
+            { id: 23, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Seorang binaragawan berlatih keras hingga memiliki massa otot yang sangat besar. Jika ia menikah dengan sesama binaragawan, anak mereka tetap lahir dengan struktur otot bayi normal. Fenomena ini sesuai dengan prinsip...", opts: ["Use and Disuse Lamarck", "Teori Plasma Nutfah August Weismann", "Seleksi Buatan Darwin", "Katastrofisme Cuvier", "Hanyutan Genetik Sewall Wright"], ans: 1, exp: "Latihan fisik hanya memodifikasi fenotipe sel otot (somatik), bukan alel pada sel gamet, sehingga tidak diwariskan secara genetik." },
+            { id: 24, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Perbedaan pandangan paling tajam antara Lamarck dan Darwin mengenai evolusi adalah...", opts: ["Lamarck mengakui adanya evolusi, Darwin menolaknya", "Lamarck berpendapat perubahan terjadi karena adaptasi aktif individu yang diwariskan, sedangkan Darwin menekankan seleksi alam atas variasi acak yang sudah ada", "Darwin menyatakan spesies tidak pernah berubah, Lamarck menyatakan spesies selalu punah", "Lamarck meneliti burung finch Galapagos, Darwin meneliti jerapah Afrika", "Darwin percaya sifat didapat diwariskan, Lamarck menolaknya"], ans: 1, exp: "Bagi Lamarck, lingkungan memicu kebutuhan sehingga individu berubah dan mewariskannya; bagi Darwin, variasi sudah ada dalam populasi dan lingkungan menyeleksi yang paling adaptif." },
+            { id: 25, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Pengamatan Charles Darwin terhadap burung Finch di Kepulauan Galapagos menunjukkan bahwa...", opts: ["Semua burung Finch berasal dari benua Afrika", "Bentuk dan ukuran paruh burung Finch beradaptasi dengan jenis makanan berbeda di tiap pulau dari satu nenek moyang daratan Amerika Selatan", "Burung Finch tidak mampu terbang antar-pulau", "Semua burung Finch memiliki genetika identik 100%", "Perubahan paruh terjadi dalam satu kali musim kawin"], ans: 1, exp: "Radiasi adaptif burung Finch Galapagos memperlihatkan spesialisasi bentuk paruh sesuai relung makanan (biji, serangga, kaktus) dari nenek moyang bersama." },
+            { id: 26, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Alfred Russel Wallace merumuskan teori seleksi alam secara independen saat melakukan ekspedisi di Kepulauan Nusantara (termasuk Maluku dan Sulawesi). Salah satu temuan biogeografis terkenalnya adalah...", opts: ["Semua fauna di Indonesia bagian barat dan timur identik", "Garis Wallace yang memisahkan zona fauna Oriental (Asia) dan Australis", "Tidak ada marsupial di wilayah Indonesia bagian timur", "Harimau dan kanguru hidup berdampingan di Pulau Jawa", "Burung cenderawasih berasal dari Pulau Sumatra"], ans: 1, exp: "Wallace mengamati perbedaan tajam komposisi fauna antara Paparan Sunda (Oriental) dan kawasan Wallacea/Australis yang dipisahkan oleh laut dalam." },
+            { id: 27, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Manakah urutan logika seleksi alam Darwin yang paling tepat?", opts: ["Perubahan lingkungan → mutasi terarah → adaptasi → spesiasi", "Variasi dalam populasi → kompetisi sumber daya → kelulushidupan & reproduksi diferensial → peningkatan sifat adaptif di generasi berikutnya", "Kebutuhan organ → pemakaian terus-menerus → pembesaran organ → diwariskan ke keturunan", "Pemotongan bagian tubuh → perubahan kromosom gamet → fenotipe baru", "Bencana alam → kepunahan total → penciptaan spesies baru secara mendadak"], ans: 1, exp: "Inti seleksi alam Darwin: variasi terwariskan + seleksi diferensial menghasilkan adaptasi populasi secara bertahap." },
+            { id: 28, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Darwin menggunakan 'seleksi buatan' (artificial selection) pada pemuliaan merpati dan tanaman kubis sebagai analogi untuk menjelaskan...", opts: ["Bagaimana mutasi kimiawi terjadi di laboratorium", "Bagaimana alam dapat mengubah spesies secara bertahap dengan memilih sifat tertentu untuk bereproduksi", "Mengapa fosil tidak ditemukan di batuan beku", "Cara kerja hukum keseimbangan Hardy-Weinberg", "Mengapa hewan liar tidak memiliki variasi genetik"], ans: 1, exp: "Jika peternak dapat menghasilkan varietas merpati yang sangat beragam dalam beberapa generasi dengan memilih induk tertentu, maka alam dapat melakukan hal jauh lebih besar selama jutaan tahun." },
+            { id: 29, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Pernyataan Weismann bahwa 'evolusi adalah masalah genetika' merujuk pada kesimpulannya bahwa...", opts: ["Hanya perubahan pada DNA sel gamet (plasma nutfah) yang dapat diwariskan dan memicu evolusi", "Lingkungan secara langsung menulis ulang kode genetik sel tubuh", "Sel somatik menentukan seluruh sifat keturunan", "Mutasi tidak pernah terjadi pada sel kelamin", "Setiap individu memiliki gen yang sama persis"], ans: 0, exp: "Weismann memisahkan garis keturunan sel somatik (soma) dan sel germinal (germ plasm), menegaskan bahwa hanya pewarisan melalui gamet yang relevan bagi evolusi." },
+            { id: 30, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Bagaimana pandangan Darwin mengenai keberadaan struktur kompleks seperti mata vertebrata?", opts: ["Mata muncul seketika dalam bentuk sempurna melalui satu mutasi tunggal", "Mata berevolusi secara bertahap dari sel peka cahaya sederhana di mana setiap tahap perantara memberi keuntungan selektif", "Mata berkembang karena hewan sering memaksa diri melihat dalam gelap (use and disuse)", "Mata tidak mengalami seleksi alam karena terlalu rumit", "Mata hanya dimiliki oleh mamalia darat"], ans: 1, exp: "Darwin menjelaskan bahwa organ kompleks berkembang melalui rangkaian modifikasi bertahap, di mana setiap tingkatan fungsi penglihatan tetap berguna bagi kelangsungan hidup." },
+            { id: 31, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Contoh peristiwa yang sesuai dengan konsep seleksi alam Darwin di era modern adalah...", opts: ["Tanaman bonsai yang kerdil karena dipangkas rutin menghasilkan biji yang tumbuh kerdil alami", "Populasi ngengat Biston betularia berwarna gelap meningkat di Inggris saat revolusi industri karena lebih tersamar di batang pohon berjelaga", "Kucing yang kehilangan kaki akibat kecelakaan melahirkan anak berkaki tiga", "Atlet renang memiliki selaput jari yang langsung diwariskan kepada anaknya", "Ular kehilangan kaki karena malas berjalan di semak-semak"], ans: 1, exp: "Melanisme industri pada Biston betularia adalah contoh klasik seleksi alam: predasi burung lebih banyak memangsa ngengat cerah pada pohon gelap, sehingga alel gelap meningkat." },
+            { id: 32, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Dalam mekanisme seleksi seksual yang dikemukakan Darwin, ekor merak jantan yang panjang dan mencolok tetap bertahan dalam populasi meskipun memudahkan predator melihatnya karena...", opts: ["Ekor panjang membantu merak terbang lebih cepat", "Merak betina lebih memilih jantan berekor indah sehingga meningkatkan keberhasilan kawin (reproductive success)", "Mutasi menyebabkan semua merak jantan kehilangan ekor pendek", "Predator takut melihat pola mata pada bulu merak", "Ekor panjang merupakan hasil latihan terbang sehari-hari"], ans: 1, exp: "Seleksi seksual (intersexual selection) menguntungkan ciri yang meningkatkan daya tarik pasangan kawin meskipun sedikit menurunkan kelulushidupan." },
+            { id: 33, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Menurut teori Lamarck, mengapa ular modern tidak memiliki tungkai seperti kadal?", opts: ["Karena seleksi alam menguntungkan ular tanpa kaki di lubang tanah", "Karena nenek moyang ular tidak menggunakan kakinya saat menyelinap di celah sempit sehingga kakinya menyusut dan sifat itu diwariskan", "Karena mutasi delesi pada gen Hox", "Karena hanyutan genetik pada populasi reptil", "Karena isolasi perilaku saat musim kawin"], ans: 1, exp: "Lamarck menjelaskan hilangnya kaki ular sebagai akibat prinsip 'disuse' (organ tidak digunakan akan tereduksi dan diwariskan ke generasi berikutnya)." },
+            { id: 34, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Apa kesamaan utama antara teori evolusi Lamarck dan teori evolusi Darwin?", opts: ["Keduanya meyakini seleksi alam sebagai penggerak utama", "Keduanya meyakini bahwa makhluk hidup mengalami perubahan dari waktu ke waktu dan beradaptasi dengan lingkungannya", "Keduanya menggunakan hukum genetika Mendel dalam penjelasannya", "Keduanya menolak adanya nenek moyang bersama", "Keduanya membuktikan peran mutasi kromosom"], ans: 1, exp: "Baik Lamarck maupun Darwin menentang fiksisme dan sepakat bahwa spesies berubah secara adaptif terhadap lingkungan; perbedaannya terletak pada mekanisme terjadinya perubahan tersebut." },
+            { id: 35, topic: "C. Lamarck, Weismann, Darwin & Wallace", q: "Saat Wallace berada di Ternate, ia terserang demam malaria dan mendapat kilasan pemikiran tentang seleksi alam setelah mengingat buku...", opts: ["Origin of Species karya Darwin", "An Essay on the Principle of Population karya Thomas Malthus", "Philosophie Zoologique karya Lamarck", "Experiments on Plant Hybridization karya Mendel", "Systema Naturae karya Linnaeus"], ans: 1, exp: "Sama seperti Darwin, Wallace terinspirasi oleh esai populasi Malthus mengenai mekanisme alam yang menekan pertumbuhan populasi melalui kelulushidupan individu terkuat." },
+
+            // --- D. BUKTI-BUKTI EVOLUSI (15 SOAL) ---
+            { id: 36, topic: "D. Bukti-Bukti Evolusi", q: "Sayap kelelawar, sirip paus, kaki depan kuda, dan lengan manusia memiliki susunan tulang dasar yang sama (humerus, radius, ulna, karpal, metakarpal, falanges) meskipun fungsinya berbeda. Struktur ini disebut...", opts: ["Organ analog", "Organ homolog", "Organ vestigial", "Evolusi konvergen", "Mutasi somatik"], ans: 1, exp: "Homologi anatomi menunjukkan kesamaan struktur dasar yang diwarisi dari nenek moyang bersama (common ancestor) namun termodifikasi untuk fungsi berbeda (evolusi divergen)." },
+            { id: 37, topic: "D. Bukti-Bukti Evolusi", q: "Sayap kupu-kupu (tersusun dari kitin) dan sayap burung (tersusun dari tulang dan bulu) sama-sama berfungsi untuk terbang, tetapi tidak berasal dari nenek moyang bersayap yang sama. Fenomena ini merupakan bukti...", opts: ["Homologi struktur dan evolusi divergen", "Analogi struktur dan evolusi konvergen", "Organ rudimenter (vestigial)", "Endosimbiosis primer", "Spesiasi simpatrik"], ans: 1, exp: "Analogi terjadi akibat evolusi konvergen: organisme yang tidak berkerabat dekat mengembangkan struktur dengan fungsi serupa karena tekanan seleksi lingkungan yang mirip." },
+            { id: 38, topic: "D. Bukti-Bukti Evolusi", q: "Keberadaan tulang panggul (pelvis) dan tulang paha kecil yang tersembunyi di dalam tubuh paus modern merupakan bukti evolusi berupa...", opts: ["Organ analog", "Organ vestigial (sisa)", "Atavisme spontan", "Mutasi titik menguntungkan", "Mimikri Batesian"], ans: 1, exp: "Organ vestigial adalah struktur sisa yang telah kehilangan fungsi utamanya pada organisme modern, tetapi masih berfungsi pada nenek moyang evolusionernya (mamalia darat berkaki empat)." },
+            { id: 39, topic: "D. Bukti-Bukti Evolusi", q: "Fosil Archaeopteryx lithographica sangat penting dalam paleontologi karena memiliki kombinasi ciri reptil (gigi, cakar di sayap, ekor bertulang panjang) dan ciri burung (bulu terbang). Fosil semacam ini disebut...", opts: ["Fosil hidup (living fossil)", "Fosil transisi (peralihan)", "Fosil jejak (ichnofossil)", "Fosil indeks penentu umur", "Fosil artefak"], ans: 1, exp: "Fosil transisi memperlihatkan ciri-ciri peralihan antara kelompok leluhur dan kelompok turunannya, membuktikan hubungan evolusioner." },
+            { id: 40, topic: "D. Bukti-Bukti Evolusi", q: "Pada tahap awal perkembangan embrio, semua vertebrata (ikan, amfibi, reptil, burung, dan mamalia) memiliki celah faring (pharyngeal pouches) dan ekor pasca-anus. Fakta embriologi perbandingan ini menunjukkan...", opts: ["Mamalia bernapas menggunakan insang di dalam rahim", "Semua vertebrata mewarisi program perkembangan dasar dari nenek moyang bersama", "Ikan dan manusia merupakan satu spesies yang sama", "Embrio mengalami mutasi genetik setiap hari", "Tidak ada perbedaan genetik antar-kelas vertebrata"], ans: 1, exp: "Kesamaan tahap awal embriogenesis mencerminkan homologi perkembangan yang diwariskan dari leluhur bersama vertebrata." },
+            { id: 41, topic: "D. Bukti-Bukti Evolusi", q: "Australia memiliki keanekaragaman mamalia berkantung (marsupialia) seperti kanguru dan koala yang tidak ditemukan secara alami di Asia, sementara mamalia berplasenta mendominasi benua lain. Bukti evolusi ini termasuk kajian...", opts: ["Embriologi perbandingan", "Biogeografi", "Biokimia molekuler", "Organ vestigial", "Seleksi buatan"], ans: 1, exp: "Biogeografi mempelajari distribusi geografis spesies; pemisahan benua Australia akibat pergeseran lempeng tektonik membuat marsupial berevolusi terisolasi dari mamalia plasenta." },
+            { id: 42, topic: "D. Bukti-Bukti Evolusi", q: "Perhatikan data perbandingan jumlah perbedaan asam amino pada protein Sitokrom C terhadap manusia: Simpanse (0), Rhesus (1), Kuda (12), Tuna (21), Ragi (44). Kesimpulan paling tepat adalah...", opts: ["Manusia berevolusi langsung dari ikan tuna", "Semakin sedikit perbedaan urutan asam amino, semakin dekat hubungan kekerabatan evolusionernya", "Ragi memiliki hubungan kekerabatan paling dekat dengan simpanse", "Protein Sitokrom C tidak mengalami mutasi selama miliaran tahun", "Kuda lebih dekat kekerabatannya dengan manusia dibandingkan monyet Rhesus"], ans: 1, exp: "Homologi molekuler (DNA/protein) menjadi bukti evolusi paling akurat: akumulasi perbedaan urutan nukleotida/asam amino sebanding dengan waktu sejak divergensi dari nenek moyang bersama." },
+            { id: 43, topic: "D. Bukti-Bukti Evolusi", q: "Fosil kuda (dari Eohippus/Hyracotherium hingga Equus modern) menunjukkan seri perubahan bertahap berupa...", opts: ["Pengecilan ukuran tubuh dan penambahan jumlah jari kaki menjadi lima", "Pembesaran ukuran tubuh, pemanjangan tungkai, reduksi jumlah jari menjadi satu jari tengah berkuku, dan perubahan gigi untuk memakan rumput", "Perubahan habitat dari padang rumput terbuka ke hutan rawa lebat", "Hilangnya kemampuan berlari cepat", "Perubahan pola makan dari herbivora menjadi karnivora"], ans: 1, exp: "Rekaman fosil kuda menunjukkan adaptasi bertahap terhadap perubahan lingkungan dari hutan tertutup menjadi padang rumput terbuka." },
+            { id: 44, topic: "D. Bukti-Bukti Evolusi", q: "Manakah di antara berikut ini yang termasuk organ vestigial pada tubuh manusia?", opts: ["Jantung dan paru-paru", "Umbai cacing (apendiks), tulang ekor (coccyx), dan otot penggerak telinga", "Ginjal dan hati", "Lensa mata dan retina", "Tulang rusuk sejati"], ans: 1, exp: "Apendiks, coccyx (sisa ekor primata), gigi bungsu, dan otot aurikularis adalah contoh struktur vestigial pada manusia." },
+            { id: 45, topic: "D. Bukti-Bukti Evolusi", q: "Fosil Tiktaalik roseae yang ditemukan di lapisan batuan berusia 375 juta tahun memiliki insang dan sisik seperti ikan, namun juga leher yang dapat bergerak dan tulang sirip mirip pergelangan tangan. Fosil ini menjembatani evolusi...", opts: ["Invertebrata laut menuju ikan bertulang rawan", "Ikan bersirip lobus menuju tetrapoda darat (amfibi purba)", "Amfibi menuju mamalia laut", "Reptil menuju burung modern", "Primata menuju hominid"], ans: 1, exp: "Tiktaalik merupakan fosil transisi kunci antara ikan bersirip berdaging (sarcopterygii) dan hewan darat berkaki empat pertama (tetrapoda)." },
+            { id: 46, topic: "D. Bukti-Bukti Evolusi", q: "Hampir seluruh organisme di bumi—dari bakteri hingga manusia—menggunakan kode genetik universal yang sama (misalnya kodon AUG mengkode metionin). Hal ini membuktikan...", opts: ["Semua organisme hidup di habitat yang identik", "Seluruh kehidupan di bumi berasal dari satu nenek moyang universal purba (LUCA)", "Mutasi tidak pernah memengaruhi kodon", "Bakteri dan manusia memiliki jumlah kromosom yang sama", "RNA tidak berperan dalam sintesis protein"], ans: 1, exp: "Universalitas kode genetik dan ATP sebagai mata uang energi sel merupakan bukti biokimia kuat adanya asal-usul tunggal kehidupan." },
+            { id: 47, topic: "D. Bukti-Bukti Evolusi", q: "Bentuk tubuh yang ramping hidrodinamis pada ikan hiu (Chondrichthyes), Ichthyosaurus (reptil punah), dan lumba-lumba (Mamalia) merupakan contoh...", opts: ["Evolusi divergen dari nenek moyang mamalia", "Evolusi konvergen akibat adaptasi terhadap lingkungan akuatik", "Homologi struktur rangka dalam", "Isolasi gametik di lautan", "Hanyutan genetik lintas samudra"], ans: 1, exp: "Ketiga kelompok berasal dari kelas vertebrata berbeda, namun tekanan seleksi berenang cepat di air menghasilkan kemiripan bentuk luar (analogi/konvergensi)." },
+            { id: 48, topic: "D. Bukti-Bukti Evolusi", q: "Mengapa rekaman fosil sering kali terlihat tidak lengkap (terdapat celah antar-lapisan)?", opts: ["Karena proses fosilisasi memerlukan kondisi sangat khusus seperti penguburan cepat oleh sedimen dan bagian tubuh keras", "Karena hewan purba tidak memiliki tulang maupun cangkang", "Karena semua batuan sedimen telah meleleh menjadi magma", "Karena evolusi tidak pernah terjadi di lautan", "Karena bakteri pengurai tidak ada di masa lampau"], ans: 0, exp: "Sebagian besar organisme mati terurai sempurna; hanya sebagian kecil yang terawetkan menjadi fosil dan berhasil ditemukan kembali oleh paleontolog." },
+            { id: 49, topic: "D. Bukti-Bukti Evolusi", q: "Endemisme tinggi pada spesies-spesies di pulau samudra terpencil (seperti Kepulauan Hawaii dan Galapagos) yang berkerabat dekat dengan spesies di daratan benua terdekat dijelaskan melalui...", opts: ["Penciptaan terpisah di setiap pulau tanpa migrasi", "Kolonisasi oleh individu dari benua terdekat diikuti radiasi adaptif di berbagai relung pulau", "Tidak adanya seleksi alam di pulau terpencil", "Kesamaan iklim antara kutub dan khatulistiwa", "Mutasi yang selalu mengembalikan sifat leluhur"], ans: 1, exp: "Spesies pulau umumnya berevolusi dari nenek moyang benua terdekat yang bermigrasi lalu berdiferensiasi mengisi relung ekologi kosong." },
+            { id: 50, topic: "D. Bukti-Bukti Evolusi", q: "Pseudogen (gen tidak aktif akibat mutasi yang terletak pada posisi kromosom yang sama pada manusia dan simpanse) menjadi bukti evolusi molekuler karena...", opts: ["Pseudogen menghasilkan protein otot utama", "Kecil sekali kemungkinan dua spesies mengalami mutasi penonaktifan identik di lokus yang sama kecuali diwarisi dari nenek moyang bersama", "Pseudogen hanya ditemukan pada organisme bersel satu", "Pseudogen menyebabkan kanker pada semua primata", "Pseudogen selalu ditransfer oleh virus antarspesies"], ans: 1, exp: "Kesamaan 'kesalahan genetik' yang diwariskan pada lokus ortolog merupakan bukti tak terbantahkan adanya garis keturunan bersama." },
+
+            // --- E. MEKANISME EVOLUSI (15 SOAL) ---
+            { id: 51, topic: "E. Mekanisme Evolusi", q: "Lima faktor utama yang dapat mengubah frekuensi alel dalam suatu populasi sehingga memicu mikroevolusi adalah...", opts: ["Mitosis, meiosis, fertilisasi, implantasi, dan organogenesis", "Mutasi, seleksi alam, hanyutan genetik (genetic drift), aliran gen (gene flow), dan perkawinan tidak acak", "Fotosintesis, respirasi, transpirasi, gutasi, dan osmosis", "Predasi, parasitisme, mutualisme, komensalisme, dan netralisme", "Difusi, transpor aktif, endositosis, eksositosis, dan pinositosis"], ans: 1, exp: "Kelima faktor tersebut merupakan pelanggaran terhadap syarat keseimbangan Hardy-Weinberg sehingga mengubah frekuensi alel populasi." },
+            { id: 52, topic: "E. Mekanisme Evolusi", q: "Letusan gunung berapi super menewaskan 95% populasi kadal di suatu pulau secara acak tanpa memandang sifat adaptifnya. Komposisi alel populasi yang selamat sangat berbeda dari populasi awal. Peristiwa ini disebut...", opts: ["Efek Pendiri (Founder Effect)", "Efek Leher Botol (Bottleneck Effect)", "Seleksi Penstabil (Stabilizing Selection)", "Aliran Gen (Gene Flow)", "Seleksi Seksual"], ans: 1, exp: "Bottleneck effect adalah bentuk hanyutan genetik (genetic drift) ketika bencana alam memangkas ukuran populasi secara drastis dan acak." },
+            { id: 53, topic: "E. Mekanisme Evolusi", q: "Sekelompok kecil burung terbawa badai ke pulau tak berpenghuni dan membentuk koloni baru. Frekuensi alel warna bulu pada koloni baru ini jauh berbeda dari populasi asal di benua. Fenomena ini disebut...", opts: ["Efek Pendiri (Founder Effect)", "Seleksi Disruptif", "Mutasi Kromosom", "Koevolusi", "Isolasi Mekanik"], ans: 0, exp: "Founder effect terjadi ketika sekelompok kecil individu terpisah dan mendirikan populasi baru dengan sampel gen yang tidak mewakili populasi induk." },
+            { id: 54, topic: "E. Mekanisme Evolusi", q: "Pada manusia, bayi dengan berat lahir terlalu rendah rentan mengalami komplikasi kesehatan, sedangkan bayi dengan berat lahir terlalu besar berisiko menyulitkan persalinan. Akibatnya, berat lahir rata-rata tetap mendominasi. Pola seleksi alam ini adalah...", opts: ["Seleksi Terarah (Directional Selection)", "Seleksi Penstabil (Stabilizing Selection)", "Seleksi Disruptif (Diversifying Selection)", "Seleksi Buatan", "Hanyutan Genetik"], ans: 1, exp: "Seleksi penstabil menyingkirkan fenotipe ekstrem di kedua ujung kurva dan mempertahankan fenotipe rata-rata (intermediet)." },
+            { id: 55, topic: "E. Mekanisme Evolusi", q: "Di suatu habitat dengan bebatuan sangat hitam dan pasir sangat putih tanpa warna abu-abu, tikus berbulu abu-abu mudah dimangsa elang, sedangkan tikus berbulu hitam dan putih tersamar dengan baik. Pola seleksi yang terjadi adalah...", opts: ["Seleksi Penstabil", "Seleksi Terarah", "Seleksi Disruptif (Memecah)", "Efek Leher Botol", "Aliran Gen"], ans: 2, exp: "Seleksi disruptif menguntungkan kedua fenotipe ekstrem sekaligus dan menekan fenotipe pertengahan (intermediet)." },
+            { id: 56, topic: "E. Mekanisme Evolusi", q: "Penggunaan insektisida secara terus-menerus pada lahan pertanian menyebabkan populasi hama wereng yang awalnya rentan berubah menjadi didominasi individu resisten. Jenis seleksi yang bekerja adalah...", opts: ["Seleksi Penstabil", "Seleksi Terarah (Directional Selection)", "Seleksi Disruptif", "Hanyutan Genetik Acak", "Isolasi Temporal"], ans: 1, exp: "Seleksi terarah menggeser rata-rata fenotipe populasi ke satu arah ekstrem (menuju alel resisten) akibat perubahan tekanan seleksi lingkungan." },
+            { id: 57, topic: "E. Mekanisme Evolusi", q: "Dampak utama dari aliran gen (gene flow) melalui migrasi individu fertil atau penyebaran serbuk sari antar dua populasi dari spesies yang sama adalah...", opts: ["Meningkatkan perbedaan genetik antar dua populasi hingga menjadi spesies berbeda", "Mengurangi perbedaan genetik antar dua populasi sehingga mencegah spesiasi", "Menghilangkan seluruh alel resesif dalam populasi", "Menghentikan terjadinya mutasi DNA", "Memperkecil ukuran populasi secara drastis"], ans: 1, exp: "Aliran gen mencampurkan kumpulan gen (gene pool) antarpopulasi sehingga cenderung menghomogenkan frekuensi alel mereka." },
+            { id: 58, topic: "E. Mekanisme Evolusi", q: "Sumber utama munculnya alel-alel baru yang sama sekali belum pernah ada sebelumnya dalam suatu populasi adalah...", opts: ["Rekombinasi pindah silang saat meiosis", "Mutasi pada DNA sel germinal", "Perkawinan acak (panmiksia)", "Hanyutan genetik", "Seleksi penstabil"], ans: 1, exp: "Mutasi adalah satu-satunya mekanisme yang menciptakan alel baru; rekombinasi seksual hanya mengacak kombinasi alel yang sudah ada." },
+            { id: 59, topic: "E. Mekanisme Evolusi", q: "Mengapa hanyutan genetik (genetic drift) memberikan dampak evolusioner yang jauh lebih kuat pada populasi kecil dibandingkan populasi sangat besar?", opts: ["Karena laju mutasi pada populasi kecil lebih tinggi", "Karena fluktuasi acak saat pewarisan gamet dapat dengan cepat menghilangkan atau memfiksasi suatu alel dalam jumlah individu sedikit", "Karena populasi kecil tidak mengalami seleksi alam", "Karena populasi besar selalu melakukan perkawinan sekerabat", "Karena aliran gen hanya terjadi pada populasi besar"], ans: 1, exp: "Seperti melempar koin hanya 4 kali dibandingkan 4.000 kali, penyimpangan acak (sampling error) jauh lebih ekstrem pada ukuran populasi kecil." },
+            { id: 60, topic: "E. Mekanisme Evolusi", q: "Di wilayah endemik malaria di Afrika, individu heterozigot pembawa sifat anemia sel sabit (HbA HbS) memiliki ketahanan lebih tinggi terhadap parasit Plasmodium dibandingkan homozigot normal (HbA HbA), sementara homozigot (HbS HbS) menderita anemia berat. Fenomena ini disebut...", opts: ["Seleksi Disruptif", "Keunggulan Heterozigot (Heterozygote Advantage / Seleksi Penyeimbang)", "Efek Pendiri", "Mutasi Netral", "Fiksasi Alel"], ans: 1, exp: "Heterozygote advantage menjaga kedua alel (HbA dan HbS) tetap bertahan dalam populasi melalui seleksi penyeimbang (balancing selection)." },
+            { id: 61, topic: "E. Mekanisme Evolusi", q: "Rekombinasi genetik pada reproduksi seksual meningkatkan kecepatan adaptasi populasi terhadap perubahan lingkungan karena...", opts: ["Menghasilkan keturunan yang identik dengan induknya", "Menghasilkan kombinasi genotipe baru melalui pindah silang (crossing over), pemilahan bebas kromosom, dan fertilisasi acak", "Menghapus semua mutasi merugikan secara otomatis", "Mengubah sel somatik menjadi sel gamet", "Mencegah terjadinya seleksi alam"], ans: 1, exp: "Reproduksi seksual merombak variasi genetik setiap generasi sehingga memperbesar peluang munculnya kombinasi sifat adaptif." },
+            { id: 62, topic: "E. Mekanisme Evolusi", q: "Teori Evolusi Netral yang dikemukakan oleh Motoo Kimura menyatakan bahwa sebagian besar perubahan pada tingkat molekuler (DNA) disebabkan oleh...", opts: ["Seleksi alam positif yang sangat kuat", "Hanyutan genetik terhadap mutasi-mutasi netral yang tidak memengaruhi fitness organisme", "Perkawinan sedarah (inbreeding)", "Use and disuse organ tubuh", "Isolasi geografis akibat gunung berapi"], ans: 1, exp: "Mutasi sinonim atau pada daerah non-pengkode sering bersifat netral secara selektif, sehingga frekuensinya berubah secara acak lewat genetic drift." },
+            { id: 63, topic: "E. Mekanisme Evolusi", q: "Perkawinan sekerabat (inbreeding) yang terjadi terus-menerus dalam suatu populasi kecil cenderung menyebabkan...", opts: ["Peningkatan proporsi genotipe heterozigot", "Peningkatan proporsi genotipe homozigot dan risiko munculnya penyakit genetik resesif (inbreeding depression)", "Terciptanya alel dominan baru", "Peningkatan aliran gen dari luar populasi", "Keseimbangan Hardy-Weinberg tercapai sempurna"], ans: 1, exp: "Inbreeding meningkatkan homozigositas sehingga alel resesif merugikan lebih sering terekspresi dalam fenotipe." },
+            { id: 64, topic: "E. Mekanisme Evolusi", q: "Mutasi duplikasi gen memiliki peran krusial dalam evolusi kompleksitas organisme karena...", opts: ["Langsung membunuh seluruh individu mutan", "Satu salinan gen tetap menjalankan fungsi aslinya sementara salinan ekstra bebas bermutasi memperoleh fungsi baru", "Mengurangi jumlah kromosom menjadi setengahnya", "Menghentikan sintesis protein di ribosom", "Menghilangkan variasi antarspesies"], ans: 1, exp: "Duplikasi gen menyediakan 'bahan cadangan' genetik yang memungkinkan evolusi keluarga gen baru (seperti gen globin dan gen Hox)." },
+            { id: 65, topic: "E. Mekanisme Evolusi", q: "Manakah pernyataan yang BENAR mengenai sifat mutasi dalam proses evolusi?", opts: ["Mutasi selalu bersifat merugikan dan mematikan", "Mutasi terjadi secara acak tanpa memandang apakah mutasi itu menguntungkan atau merugikan organisme", "Mutasi hanya terjadi ketika organisme membutuhkan pertahanan diri", "Semua mutasi pada sel kulit akan diwariskan ke anak", "Mutasi selalu menghasilkan spesies baru dalam satu generasi"], ans: 1, exp: "Mutasi bersifat acak (random) terhadap nilai adaptifnya; lingkunganlah yang kemudian menentukan apakah fenotipe hasil mutasi tersebut menguntungkan, netral, atau merugikan." },
+
+            // --- F. SPESIASI DAN ISOLASI REPRODUKSI (10 SOAL) ---
+            { id: 66, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Menurut Konsep Spesies Biologis (Biological Species Concept) oleh Ernst Mayr, dua populasi dinyatakan sebagai spesies yang berbeda apabila...", opts: ["Memiliki warna tubuh yang sedikit berbeda", "Terisolasi secara reproduktif dan tidak mampu menghasilkan keturunan yang viabel dan fertil di alam", "Hidup di dua pulau yang berbeda meskipun masih bisa kawin subur", "Memiliki makanan kesukaan yang berbeda", "Ukuran tubuh jantannya berbeda 5 cm"], ans: 1, exp: "Inti konsep spesies biologis adalah isolasi reproduksi yang mencegah pertukaran gen (gene flow) antarpopulasi di alam." },
+            { id: 67, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Terbentuknya Grand Canyon memisahkan populasi tupai menjadi dua kelompok di sisi utara dan selatan ngarai. Setelah ribuan tahun mengalami mutasi dan seleksi berbeda, keduanya tidak lagi dapat saling kawin. Mekanisme ini disebut...", opts: ["Spesiasi Simpatrik", "Spesiasi Alopatrik", "Isolasi Temporal", "Poliploidi Autopoliploid", "Seleksi Buatan"], ans: 1, exp: "Spesiasi alopatrik terjadi akibat penghalang geografis (sungai besar, pegunungan, pemisahan pulau) yang memutus aliran gen." },
+            { id: 68, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Dua spesies sigung (Spilogale gracilis dan Spilogale putorius) hidup di wilayah geografis yang sama, namun S. gracilis kawin di akhir musim panas sedangkan S. putorius kawin di akhir musim dingin. Jenis isolasi reproduksi ini adalah...", opts: ["Isolasi Habitat", "Isolasi Temporal (Waktu)", "Isolasi Mekanik", "Isolasi Gametik", "Kemunduran Hibrida"], ans: 1, exp: "Isolasi temporal (prazigot) mencegah perkawinan karena perbedaan waktu/musim kawin atau waktu aktif reproduksi." },
+            { id: 69, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Perkawinan antara kuda betina (2n = 64) dan keledai jantan (2n = 62) menghasilkan bagal (mule, 2n = 63) yang sehat dan kuat namun mandul (steril). Penghalang reproduksi ini termasuk...", opts: ["Isolasi Mekanik (Prazigot)", "Isolasi Perilaku (Prazigot)", "Infertilitas Hibrida (Pascazigot)", "Inviabilitas Hibrida (Pascazigot)", "Isolasi Gametik (Prazigot)"], ans: 2, exp: "Infertilitas hibrida adalah isolasi pascazigot: zigot berhasil tumbuh dewasa namun tidak mampu menghasilkan gamet fungsional akibat perbedaan jumlah/struktur kromosom." },
+            { id: 70, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Burung bowerbird jantan membangun sarang berhias benda berwarna biru dan melakukan tarian ritual khusus untuk menarik betina spesiesnya. Betina spesies lain tidak tertarik pada ritual tersebut. Ini merupakan contoh...", opts: ["Isolasi Perilaku (Behavioral Isolation)", "Isolasi Temporal", "Isolasi Mekanik", "Kemunduran Hibrida", "Spesiasi Alopatrik"], ans: 0, exp: "Isolasi perilaku melibatkan sinyal percumbuan (nyanyian, tarian, feromon, kilatan cahaya) yang spesifik untuk pengenalan pasangan satu spesies." },
+            { id: 71, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Spesiasi simpatrik (pembentukan spesies baru di wilayah geografis yang sama tanpa penghalang fisik) paling sering terjadi pada tumbuhan melalui mekanisme...", opts: ["Isolasi geografis", "Poliploidi (penggandaan set kromosom akibat kegagalan pemisahan saat meiosis)", "Migrasi jarak jauh", "Katastrofisme", "Use and disuse"], ans: 1, exp: "Poliploidi (autopoliploid maupun alopoliploid) langsung menciptakan isolasi reproduksi dalam satu generasi pada tumbuhan tanpa pemisahan geografis." },
+            { id: 72, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Dua spesies siput darat memiliki arah putaran cangkang yang berlawanan (satu searah jarum jam, satu berlawanan jarum jam), sehingga lubang kelamin keduanya tidak dapat bertemu saat kopulasi. Isolasi ini disebut...", opts: ["Isolasi Habitat", "Isolasi Mekanik", "Isolasi Temporal", "Isolasi Gametik", "Inviabilitas Hibrida"], ans: 1, exp: "Isolasi mekanik terjadi akibat ketidakcocokan struktur anatomi organ reproduksi (atau bagian bunga pada tumbuhan penyerbuk)." },
+            { id: 73, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Bulu babi merah dan bulu babi ungu melepaskan sperma dan sel telur ke perairan laut yang sama pada waktu bersamaan, namun sperma bulu babi merah tidak dapat menembus membran sel telur bulu babi ungu karena perbedaan protein pengikat. Ini adalah...", opts: ["Isolasi Gametik", "Isolasi Perilaku", "Infertilitas Hibrida", "Isolasi Habitat", "Isolasi Temporal"], ans: 0, exp: "Isolasi gametik (prazigot) terjadi ketika gamet jantan dan betina gagal melakukan fertilisasi akibat inkompatibilitas biokimia." },
+            { id: 74, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Dalam model 'Punctuated Equilibrium' (Keseimbangan Bersela) yang diajukan Eldredge dan Gould, pola spesiasi dalam rekaman fosil ditandai oleh...", opts: ["Perubahan yang sangat lambat dan konstan tanpa henti pada setiap generasi", "Periode panjang tanpa banyak perubahan morfologi (stasis) yang diselingi episode spesiasi relatif cepat", "Tidak pernah terbentuknya spesies baru sejak zaman Kambrium", "Semua spesies berubah kembali menjadi bakteri", "Hanya terjadi pada hewan mamalia"], ans: 1, exp: "Punctuated equilibrium menjelaskan mengapa banyak fosil tampak stabil jutaan tahun lalu tiba-tiba muncul spesies baru dalam skala waktu geologis singkat." },
+            { id: 75, topic: "F. Spesiasi & Isolasi Reproduksi", q: "Hibrida generasi pertama (F1) antara dua spesies tanaman kapas tumbuh subur dan fertil, namun keturunan generasi kedua (F2) menjadi lemah dan steril. Fenomena isolasi pascazigot ini disebut...", opts: ["Kemunduran Hibrida (Hybrid Breakdown)", "Isolasi Mekanik", "Isolasi Gametik", "Isolasi Temporal", "Isolasi Habitat"], ans: 0, exp: "Hybrid breakdown terjadi ketika hibrida F1 masih viabel dan fertil, tetapi generasi F2 atau silang balik mengalami penurunan kebugaran drastis." },
+
+            // --- G. EVOLUSI MANUSIA DAN PRIMATA (10 SOAL) ---
+            { id: 76, topic: "G. Evolusi Manusia & Primata", q: "Ciri morfologi rangka utama yang membedakan hominid (seperti Australopithecus dan Homo) dari kera besar lainnya adalah kemampuan berjalan tegak dengan dua kaki (bipedalisme), yang ditandai oleh posisi...", opts: ["Foramen magnum yang bergeser ke bagian bawah (inferior) dasar tengkorak", "Tulang lengan yang jauh lebih panjang daripada tulang tungkai", "Ibu jari kaki yang berhadapan seperti tangan", "Rahang berbentuk huruf U dengan gigi taring sangat panjang", "Volume otak kurang dari 200 cc"], ans: 0, exp: "Pada hewan berkaki empat, foramen magnum (lubang masuk sumsum tulang belakang) berada di belakang tengkorak; pada bipedalisme, posisinya tepat di bawah tengkorak." },
+            { id: 77, topic: "G. Evolusi Manusia & Primata", q: "Fosil 'Lucy' (Australopithecus afarensis) yang ditemukan di Ethiopia berusia sekitar 3,2 juta tahun memberikan bukti penting bahwa...", opts: ["Bipedalisme berkembang lebih dahulu sebelum pembesaran volume otak manusia modern", "Manusia purba sudah membuat peralatan logam", "Australopithecus hidup di benua Eropa pada zaman es", "Volume otak Lucy sudah mencapai 1.500 cc", "Lucy masih berjalan sepenuhnya menggunakan buku-buku jari (knuckle-walking)"], ans: 1, exp: "Kerangka Lucy menunjukkan panggul dan lutut untuk berjalan tegak (bipedal), meskipun kapasitas otaknya masih kecil (~400–450 cc)." },
+            { id: 78, topic: "G. Evolusi Manusia & Primata", q: "Spesies anggota genus Homo pertama yang diketahui secara luas membuat dan menggunakan peralatan batu sederhana (budaya Oldowan) sehingga dijuluki 'manusia terampil' adalah...", opts: ["Homo habilis", "Homo neanderthalensis", "Australopithecus anamensis", "Sahelanthropus tchadensis", "Dryopithecus"], ans: 0, exp: "Homo habilis (~2,4–1,4 juta tahun lalu) memiliki peningkatan volume otak (~600–750 cc) dan berasosiasi dengan perkakas batu Oldowan." },
+            { id: 79, topic: "G. Evolusi Manusia & Primata", q: "Homo erectus (termasuk fosil Pithecanthropus erectus yang ditemukan Eugène Dubois di Trinil, Jawa Timur) merupakan hominin pertama yang...", opts: ["Memiliki volume otak terbesar melebihi Homo sapiens modern", "Bermigrasi keluar dari Afrika menyebar ke Asia dan Eropa serta mulai menguasai penggunaan api", "Menciptakan sistem pertanian dan tulisan", "Hanya hidup di pohon-pohon tropis", "Tidak memiliki tulang alis menonjol"], ans: 1, exp: "Homo erectus memiliki proporsi tungkai modern untuk berjalan/berlari jarak jauh, volume otak ~850–1.100 cc, dan menyebar luas hingga ke Asia Tenggara." },
+            { id: 80, topic: "G. Evolusi Manusia & Primata", q: "Analisis genom purba menunjukkan bahwa sebagian besar populasi manusia modern (Homo sapiens) di luar Afrika memiliki sekitar 1–2% DNA yang berasal dari...", opts: ["Australopithecus afarensis", "Homo neanderthalensis", "Gorilla gorilla", "Pongo pygmaeus", "Hylobates lar"], ans: 1, exp: "Sequencing DNA fosil Neanderthal membuktikan pernah terjadi kawin silang (interbreeding) terbatas antara Homo sapiens dan Neanderthal di Eurasia." },
+            { id: 81, topic: "G. Evolusi Manusia & Primata", q: "Manakah pernyataan yang PALING TEPAT mengenai hubungan evolusi antara manusia (Homo sapiens) dan simpanse (Pan troglodytes)?", opts: ["Manusia berevolusi langsung dari simpanse modern yang ada di kebun binatang saat ini", "Manusia dan simpanse berbagi nenek moyang bersama sekitar 6–7 juta tahun lalu lalu berevolusi pada cabang masing-masing", "Simpanse berevolusi dari manusia purba", "Manusia dan simpanse tidak memiliki kesamaan genetik sama sekali", "Keduanya terpisah sejak zaman dinosaurus 65 juta tahun lalu"], ans: 1, exp: "Manusia bukan keturunan simpanse modern; keduanya merupakan 'sepupu evolusioner' yang bercabang dari satu nenek moyang bersama jutaan tahun silam." },
+            { id: 82, topic: "G. Evolusi Manusia & Primata", q: "Adaptasi utama ordo Primata yang mendukung kehidupan arboreal (di pepohonan) nenek moyang mereka meliputi...", opts: ["Penglihatan binokuler stereoskopik (mata menghadap ke depan) dan ibu jari yang dapat berhadapan (opposable thumb)", "Sayap membran kulit di antara jari", "Kuku yang berubah menjadi teracak keras untuk berlari di padang rumput", "Insang tambahan di leher", "Ekor berbisa untuk melumpuhkan mangsa"], ans: 0, exp: "Mata di depan memberi persepsi kedalaman jarak antar-dahan, sedangkan ibu jari berhadapan memudahkan mencengkeram cabang." },
+            { id: 83, topic: "G. Evolusi Manusia & Primata", q: "Berdasarkan bukti genetika mitokondria (mtDNA) dan fosil, hipotesis 'Out of Africa' menyatakan bahwa...", opts: ["Homo sapiens muncul secara terpisah di lima benua berbeda dari Homo erectus lokal", "Homo sapiens modern berasal dari Afrika sekitar 200.000–300.000 tahun lalu lalu bermigrasi menggantikan populasi hominin purba di seluruh dunia", "Manusia pertama kali muncul di kutub utara", "Semua primata berasal dari Amerika Selatan", "Migrasi manusia tidak pernah melewati Timur Tengah"], ans: 1, exp: "Keragaman genetik tertinggi populasi manusia saat ini berada di Afrika, mendukung asal-usul tunggal Homo sapiens di Afrika sebelum menyebar ke seluruh dunia." },
+            { id: 84, topic: "G. Evolusi Manusia & Primata", q: "Ciri khas anatomi tengkorak Homo sapiens modern dibandingkan hominin purba lainnya adalah...", opts: ["Dahi vertikal tinggi, volume otak rata-rata ~1.350 cc, tulang alis sangat tipis, dan adanya dagu yang menonjol", "Tulang alis sangat tebal menyatu (supraorbital torus) dan dahi miring ke belakang", "Tidak memiliki dagu sama sekali dan gigi taring besar", "Volume otak sekitar 400 cc", "Foramen magnum terletak di bagian belakang tengkorak"], ans: 0, exp: "Dahi tegak, reduksi tonjolan alis, wajah datar (ortognatik), dan keberadaan dagu (mental eminence) adalah ciri diagnostik Homo sapiens." },
+            { id: 85, topic: "G. Evolusi Manusia & Primata", q: "Evolusi budaya pada Homo sapiens berjalan jauh lebih cepat dibandingkan evolusi biologisnya karena...", opts: ["DNA manusia bermutasi setiap detik", "Pengetahuan, bahasa, dan teknologi dapat diwariskan secara sosial antargenerasi dalam satu masa hidup", "Manusia tidak lagi mengalami pembelahan meiosis", "Seleksi alam sudah berhenti total pada sel tubuh", "Kromosom manusia bertambah setiap tahun"], ans: 1, exp: "Pewarisan budaya (bahasa, tulisan, ilmu pengetahuan) memungkinkan akumulasi adaptasi perilaku tanpa menunggu mutasi genetik lintas generasi." },
+
+            // --- H. HUKUM HARDY-WEINBERG & PERHITUNGAN FREKUENSI ALEL (10 SOAL) ---
+            { id: 86, topic: "H. Hukum Hardy-Weinberg", q: "Syarat mutlak agar suatu populasi berada dalam keseimbangan Hardy-Weinberg (frekuensi alel dan genotipe konstan dari generasi ke generasi) adalah...", opts: ["Ukuran populasi sangat kecil dan terjadi migrasi aktif", "Populasi sangat besar, perkawinan acak, tidak ada mutasi, tidak ada aliran gen, dan tidak ada seleksi alam", "Terjadi seleksi terarah terhadap alel resesif", "Perkawinan hanya terjadi antarindividu berfenotipe sama", "Laju mutasi maju lebih besar daripada mutasi balik"], ans: 1, exp: "Kelima syarat tersebut memastikan tidak ada gaya evolusioner yang mengubah frekuensi alel dalam kumpulan gen populasi." },
+            { id: 87, topic: "H. Hukum Hardy-Weinberg", q: "Dalam suatu populasi berjumlah 1.000 orang yang berada dalam keseimbangan Hardy-Weinberg, ditemukan 90 orang menderita albino (genotipe resesif aa). Berapakah frekuensi alel resesif (a) dan alel dominan (A) dalam populasi tersebut?", opts: ["q = 0,09 dan p = 0,91", "q = 0,30 dan p = 0,70", "q = 0,70 dan p = 0,30", "q = 0,42 dan p = 0,58", "q = 0,10 dan p = 0,90"], ans: 1, exp: "Frekuensi homozigot resesif q² = 90/1.000 = 0,09. Maka q = √0,09 = 0,30. Karena p + q = 1, maka p = 1 - 0,30 = 0,70." },
+            { id: 88, topic: "H. Hukum Hardy-Weinberg", q: "Melanjutkan soal populasi keseimbangan Hardy-Weinberg dengan frekuensi alel p = 0,7 dan q = 0,3, berapakah persentase individu normal pembawa sifat (carrier heterozigot Aa) dalam populasi tersebut?", opts: ["9%", "21%", "42%", "49%", "70%"], ans: 2, exp: "Frekuensi heterozigot = 2pq = 2 × 0,7 × 0,3 = 0,42 atau 42% dari total populasi." },
+            { id: 89, topic: "H. Hukum Hardy-Weinberg", q: "Di suatu desa berpenduduk 10.000 jiwa, sebanyak 8.400 orang mampu mengecap rasa pahit kertas PTC (fenotipe dominan T_), sedangkan sisanya tidak dapat mengecap (tt). Jumlah penduduk yang bergenotipe homozigot dominan (TT) adalah...", opts: ["1.600 orang", "3.600 orang", "4.800 orang", "6.400 orang", "4.000 orang"], ans: 1, exp: "Non-taster (tt) = 10.000 - 8.400 = 1.600 orang → q² = 0,16 → q = 0,4 → p = 0,6. Jumlah TT = p² × 10.000 = (0,6)² × 10.000 = 0,36 × 10.000 = 3.600 orang." },
+            { id: 90, topic: "H. Hukum Hardy-Weinberg", q: "Pada suatu populasi tanaman berbunga, frekuensi alel bunga merah (M) adalah 0,8 dan alel bunga putih (m) adalah 0,2. Jika populasi dalam keseimbangan Hardy-Weinberg, perbandingan jumlah tanaman berbunga merah terhadap putih adalah...", opts: ["8 : 2", "16 : 9", "24 : 1", "4 : 1", "96 : 4"], ans: 2, exp: "Putih (mm) = q² = (0,2)² = 0,04 (4%). Merah (MM + Mm) = 1 - 0,04 = 0,96 (96%). Perbandingan 96 : 4 disederhanakan menjadi 24 : 1." },
+            { id: 91, topic: "H. Hukum Hardy-Weinberg", q: "Diketahui persentase pria buta warna (terpaut kromosom X resesif, X^b Y) di suatu wilayah adalah 8%. Berapakah perkiraan persentase wanita karier normal (X^B X^b) di wilayah yang sama?", opts: ["0,64%", "7,36%", "14,72%", "84,64%", "16,00%"], ans: 2, exp: "Pada pria (hemizigot), frekuensi pria buta warna langsung sama dengan frekuensi alel q = 0,08, sehingga p = 0,92. Frekuensi wanita karier = 2pq = 2 × 0,92 × 0,08 = 0,1472 = 14,72%." },
+            { id: 92, topic: "H. Hukum Hardy-Weinberg", q: "Dalam sistem golongan darah ABO yang diatur alel I^A (p), I^B (q), dan i (r), diketahui frekuensi alel I^A = 0,3 dan I^B = 0,2. Berapakah frekuensi individu bergolongan darah O (ii) jika populasi seimbang?", opts: ["0,05", "0,25", "0,50", "0,12", "0,09"], ans: 1, exp: "Karena p + q + r = 1, maka r = 1 - (0,3 + 0,2) = 0,5. Frekuensi golongan darah O (ii) adalah r² = (0,5)² = 0,25 (25%)." },
+            { id: 93, topic: "H. Hukum Hardy-Weinberg", q: "Jika suatu populasi memiliki 360 individu AA, 480 individu Aa, dan 160 individu aa, berapakah frekuensi alel A dan a?", opts: ["p = 0,36 dan q = 0,16", "p = 0,60 dan q = 0,40", "p = 0,48 dan q = 0,52", "p = 0,72 dan q = 0,28", "p = 0,84 dan q = 0,16"], ans: 1, exp: "Total individu = 1.000 (total alel = 2.000). Jumlah alel A = (2×360) + 480 = 1.200 → p = 1.200/2.000 = 0,60. Jumlah alel a = (2×160) + 480 = 800 → q = 800/2.000 = 0,40." },
+            { id: 94, topic: "H. Hukum Hardy-Weinberg", q: "Mengapa hukum Hardy-Weinberg tetap sangat berguna bagi ahli biologi evolusi meskipun hampir tidak ada populasi alami yang memenuhi kelima syaratnya secara sempurna?", opts: ["Sebagai model kontrol (hipotesis nol) untuk mendeteksi dan mengukur seberapa besar faktor evolusi sedang bekerja pada suatu populasi nyata", "Untuk menghitung usia fosil dinosaurus secara akurat", "Untuk menentukan spesies hewan berdasarkan warna matanya", "Karena mutasi tidak pernah terjadi di alam bebas", "Untuk membuktikan bahwa seleksi alam tidak ada"], ans: 0, exp: "Hardy-Weinberg berfungsi sebagai pembanding ideal; penyimpangan antara frekuensi genotipe teramati dan prediksi (p² + 2pq + q²) menunjukkan adanya evolusi aktif." },
+            { id: 95, topic: "H. Hukum Hardy-Weinberg", q: "Dalam suatu populasi katak yang seimbang, 64% katak berkulit hijau (dominan H_) dan 36% berkulit cokelat (hh). Jika populasi berjumlah 500 ekor, berapa ekor katak hijau yang bergenotipe heterozigot (Hh)?", opts: ["80 ekor", "180 ekor", "240 ekor", "320 ekor", "160 ekor"], ans: 2, exp: "q² = 0,36 → q = 0,6 → p = 0,4. Frekuensi Hh = 2pq = 2 × 0,4 × 0,6 = 0,48. Jumlah katak Hh = 0,48 × 500 = 240 ekor." },
+
+            // --- I. ANALISIS FENOMENA EVOLUSI DALAM KEHIDUPAN SEHARI-HARI (5 SOAL) ---
+            { id: 96, topic: "I. Fenomena Evolusi Sehari-hari", q: "Pasien yang menghentikan konsumsi antibiotik sebelum dosis habis sering memicu munculnya strain bakteri superbug seperti MRSA (Methicillin-Resistant Staphylococcus aureus). Penjelasan evolusioner yang paling tepat adalah...", opts: ["Antibiotik mengubah DNA bakteri secara sengaja agar menjadi kebal", "Penghentian obat menyisakan bakteri mutan yang agak resisten untuk bertahan hidup dan berkembang biak tanpa pesaing", "Bakteri belajar mengenali bentuk molekul antibiotik dan mengingatnya", "Tubuh pasien memproduksi bakteri resisten secara otomatis", "Antibiotik merangsang pembelahan sel tubuh manusia"], ans: 1, exp: "Dosis tidak tuntas menyingkirkan bakteri rentan tetapi meloloskan varian mutan yang memiliki resistensi parsial, sehingga generasi berikutnya didominasi strain kebal." },
+            { id: 97, topic: "I. Fenomena Evolusi Sehari-hari", q: "Virus influenza musiman dan SARS-CoV-2 memerlukan pembaruan vaksin secara berkala karena tingginya laju mutasi pada genom RNA-nya yang memicu 'antigenic drift'. Fenomena ini merupakan contoh nyata dari...", opts: ["Mikroevolusi cepat melalui mutasi dan seleksi oleh sistem imun inang", "Makroevolusi menjadi organisme eukariotik", "Keseimbangan Hardy-Weinberg sempurna", "Spesiasi alopatrik akibat pegunungan", "Organ vestigial pada virus"], ans: 0, exp: "Mutasi acak pada protein permukaan virus menghasilkan varian baru yang lolos dari antibodi memori inang (seleksi imun), mendorong evolusi virus secara cepat." },
+            { id: 98, topic: "I. Fenomena Evolusi Sehari-hari", q: "Perburuan gading gajah secara masif di beberapa taman nasional Afrika menyebabkan peningkatan drastis persentase gajah betina yang lahir tanpa gading (tuskless) dari 2% menjadi lebih dari 30% dalam beberapa dekade. Fenomena ini menunjukkan...", opts: ["Gajah sengaja tidak menumbuhkan gading agar tidak diburu (Lamarckisme)", "Tekanan seleksi buatan oleh pemburu membuat gajah bergading mati sebelum bereproduksi, sehingga alel tanpa gading meningkat", "Mutasi akibat polusi udara di sabana", "Gajah tanpa gading merupakan spesies baru yang tidak bisa kawin dengan gajah bergading", "Efek leher botol akibat gempa bumi"], ans: 1, exp: "Perburuan selektif bertindak sebagai agen seleksi kuat: gajah tanpa gading selamat dari perburuan dan mewariskan alel tersebut ke keturunannya." },
+            { id: 99, topic: "I. Fenomena Evolusi Sehari-hari", q: "Praktik pertanian monokultur (menanam satu varietas tanaman identik secara genetik di lahan sangat luas) sangat rentan terhadap wabah hama atau penyakit baru karena...", opts: ["Tanaman monokultur memiliki terlalu banyak variasi alel", "Minimnya keragaman genetik membuat seluruh populasi tidak memiliki varian tahan penyakit untuk diseleksi secara alami", "Hama tidak menyukai tanaman yang seragam", "Monokultur mempercepat spesiasi simpatrik tanaman", "Tanaman monokultur tidak melakukan fotosintesis"], ans: 1, exp: "Variasi genetik merupakan asuransi evolusioner populasi; populasi seragam seperti pisang Cavendish berisiko punah massal saat muncul patogen baru (seperti penyakit Panama)." },
+            { id: 100, topic: "I. Fenomena Evolusi Sehari-hari", q: "Pada manusia dewasa, kemampuan mencerna gula susu (laktosa) berkat tetap aktifnya enzim laktase (lactase persistence) jauh lebih tinggi pada populasi yang memiliki sejarah panjang peternakan sapi perah dibandingkan populasi pemburu-peramu. Hal ini merupakan contoh...", opts: ["Koevolusi gen-budaya melalui seleksi positif terhadap alel regulasi enzim laktase", "Pewarisan sifat didapat akibat minum susu setiap hari (Lamarck)", "Hanyutan genetik yang menghilangkan gen laktase pada semua manusia", "Isolasi reproduksi antar-benua", "Evolusi regresif sistem pencernaan manusia"], ans: 0, exp: "Budaya beternak menciptakan keuntungan kelulushidupan besar bagi individu dengan mutasi laktase persisten, memicu seleksi positif kuat pada alel tersebut dalam ~7.000 tahun terakhir." }
+        ];
+
+        // ==================== KONFIGURASI AUDIO SINTETIS (TONE.JS) ====================
+        class SoundEngine {
+            constructor() {
+                this.enabled = true;
+                this.initialized = false;
+                this.synth = null;
+            }
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+                    this.synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.3 }
+                    }).toDestination();
+                    this.synth.volume.value = -8;
+                    this.initialized = true;
+                } catch (e) {
+                    console.warn("Audio init skipped:", e);
+                }
+            }
+
+            playClick() {
+                if (!this.enabled || !this.initialized) return;
+                this.synth.triggerAttackRelease("C5", "32n");
+            }
+
+            playBoxSelect() {
+                if (!this.enabled || !this.initialized) return;
+                this.synth.triggerAttackRelease(["E5", "B5"], "16n");
+            }
+
+            playCorrect() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                this.synth.triggerAttackRelease("C5", "16n", now);
+                this.synth.triggerAttackRelease("E5", "16n", now + 0.08);
+                this.synth.triggerAttackRelease("G5", "16n", now + 0.16);
+                this.synth.triggerAttackRelease("C6", "8n", now + 0.24);
+            }
+
+            playWrong() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                this.synth.triggerAttackRelease("Eb3", "8n", now);
+                this.synth.triggerAttackRelease("D3", "4n", now + 0.15);
+            }
+
+            playPowerUp() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                this.synth.triggerAttackRelease("A4", "32n", now);
+                this.synth.triggerAttackRelease("D5", "32n", now + 0.06);
+                this.synth.triggerAttackRelease("A5", "16n", now + 0.12);
+            }
+
+            playRoundWin() {
+                if (!this.enabled || !this.initialized) return;
+                const now = Tone.now();
+                ["C5", "E5", "G5", "B5", "C6"].forEach((note, i) => {
+                    this.synth.triggerAttackRelease(note, "16n", now + i * 0.09);
+                });
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        // ==================== STATE PERMAINAN ====================
+        const STORAGE_KEY = "evolution_ttt_duel_save_v1";
+        const WIN_LINES = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Horizontal
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Vertikal
+            [0, 4, 8], [2, 4, 6]             // Diagonal
+        ];
+
+        let state = {
+            started: false,
+            round: 1,
+            turn: 1, // 1 = Player 1 (X), 2 = Player 2 (O)
+            board: Array(9).fill(null), // null | 1 | 2
+            usedQuestionIds: [], // Menyimpan ID soal yang sudah terpakai oleh kedua pemain (tidak pernah diulang)
+            p1Pool: [], // Urutan acak khusus Player 1
+            p2Pool: [], // Urutan acak khusus Player 2
+            players: {
+                1: {
+                    name: "Player 1",
+                    symbol: "X",
+                    score: 0,
+                    correct: 0,
+                    wrong: 0,
+                    roundsWon: 0,
+                    bonusPoints: 0,
+                    streak: 0,
+                    maxStreak: 0,
+                    pu5050: 2,
+                    puDouble: 2,
+                    badges: []
+                },
+                2: {
+                    name: "Player 2",
+                    symbol: "O",
+                    score: 0,
+                    correct: 0,
+                    wrong: 0,
+                    roundsWon: 0,
+                    bonusPoints: 0,
+                    streak: 0,
+                    maxStreak: 0,
+                    pu5050: 2,
+                    puDouble: 2,
+                    badges: []
+                }
+            },
+            history: [] // Log soal yang sudah dijawab
+        };
+
+        // Variabel sementara saat modal soal terbuka
+        let activeCellIndex = null;
+        let activeQuestion = null;
+        let timerInterval = null;
+        let timeLeft = 30;
+        let isPaused = false;
+        let isQuestionAnswered = false;
+        let doublePointActive = false;
+        let used5050InCurrentQ = false;
+
+        // ==================== FUNGSI UTILITAS ====================
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function showToast(title, message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const colors = {
+                info: "border-cyber-blue bg-cyber-dark text-white",
+                success: "border-cyber-green bg-emerald-950/90 text-cyber-green",
+                badge: "border-amber-400 bg-amber-950/95 text-amber-300",
+                error: "border-rose-500 bg-rose-950/90 text-rose-300"
+            };
+            const toast = document.createElement("div");
+            toast.className = `pointer-events-auto p-3.5 rounded-2xl border-2 shadow-xl backdrop-blur-md transition-all duration-300 transform translate-x-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <div class="font-display font-bold text-xs tracking-wider">${title}</div>
+                <div class="text-xs opacity-90 mt-0.5">${message}</div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateX(20px)";
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn("Gagal menyimpan progres:", e);
+            }
+        }
+
+        function loadSavedState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.started && parsed.usedQuestionIds.length < 100) {
+                    return parsed;
+                }
+            } catch (e) {
+                return null;
+            }
+            return null;
+        }
+
+        // ==================== INISIALISASI HALAMAN AWAL ====================
+        const inputP1 = document.getElementById("input-p1");
+        const inputP2 = document.getElementById("input-p2");
+        const btnStart = document.getElementById("btn-start-game");
+        const startHint = document.getElementById("start-hint");
+
+        function validateNames() {
+            const n1 = inputP1.value.trim();
+            const n2 = inputP2.value.trim();
+            if (n1.length > 0 && n2.length > 0) {
+                btnStart.disabled = false;
+                startHint.textContent = `Siap bertarung: ${n1} (X) vs ${n2} (O)!`;
+                startHint.className = "text-xs text-cyber-green font-semibold";
+            } else {
+                btnStart.disabled = true;
+                startHint.textContent = "Isi kedua nama pemain terlebih dahulu untuk mengaktifkan tombol mulai.";
+                startHint.className = "text-xs text-slate-400";
+            }
+        }
+
+        inputP1.addEventListener("input", validateNames);
+        inputP2.addEventListener("input", validateNames);
+
+        // Cek apakah ada sesi lama
+        window.addEventListener("DOMContentLoaded", () => {
+            const saved = loadSavedState();
+            if (saved) {
+                document.getElementById("resume-banner").classList.remove("hidden");
+                document.getElementById("btn-resume-saved").addEventListener("click", async () => {
+                    await sfx.init();
+                    sfx.playClick();
+                    state = saved;
+                    startGameUI();
+                });
+            }
+        });
+
+        btnStart.addEventListener("click", async () => {
+            await sfx.init();
+            sfx.playRoundWin();
+            initNewGame(inputP1.value.trim(), inputP2.value.trim());
+        });
+
+        function initNewGame(name1, name2) {
+            const allIds = QUESTION_BANK.map(q => q.id);
+            state = {
+                started: true,
+                round: 1,
+                turn: 1,
+                board: Array(9).fill(null),
+                usedQuestionIds: [],
+                p1Pool: shuffleArray(allIds),
+                p2Pool: shuffleArray(allIds),
+                players: {
+                    1: {
+                        name: name1,
+                        symbol: "X",
+                        score: 0,
+                        correct: 0,
+                        wrong: 0,
+                        roundsWon: 0,
+                        bonusPoints: 0,
+                        streak: 0,
+                        maxStreak: 0,
+                        pu5050: 2,
+                        puDouble: 2,
+                        badges: []
+                    },
+                    2: {
+                        name: name2,
+                        symbol: "O",
+                        score: 0,
+                        correct: 0,
+                        wrong: 0,
+                        roundsWon: 0,
+                        bonusPoints: 0,
+                        streak: 0,
+                        maxStreak: 0,
+                        pu5050: 2,
+                        puDouble: 2,
+                        badges: []
+                    }
+                },
+                history: []
+            };
+            saveState();
+            startGameUI();
+        }
+
+        function startGameUI() {
+            document.getElementById("screen-start").classList.add("hidden");
+            document.getElementById("screen-end").classList.add("hidden");
+            document.getElementById("screen-game").classList.remove("hidden");
+            renderArena();
+        }
+
+        // ==================== RENDER ARENA & PAPAN TIC TAC TOE ====================
+        function renderArena() {
+            const p1 = state.players[1];
+            const p2 = state.players[2];
+
+            // HUD Global
+            document.getElementById("hud-round").textContent = state.round;
+            document.getElementById("hud-total-answered").textContent = state.usedQuestionIds.length;
+            document.getElementById("hud-remaining").textContent = 100 - state.usedQuestionIds.length;
+
+            // Update Panel P1
+            document.getElementById("p1-name-display").textContent = p1.name;
+            document.getElementById("p1-score").textContent = p1.score;
+            document.getElementById("p1-correct").textContent = p1.correct;
+            document.getElementById("p1-wrong").textContent = p1.wrong;
+            const p1Total = p1.correct + p1.wrong;
+            document.getElementById("p1-acc").textContent = p1Total > 0 ? Math.round((p1.correct / p1Total) * 100) + "%" : "0%";
+            document.getElementById("p1-rounds").textContent = p1.roundsWon;
+            document.getElementById("p1-streak").textContent = p1.streak;
+            document.getElementById("p1-pu-5050").textContent = p1.pu5050 + "x";
+            document.getElementById("p1-pu-double").textContent = p1.puDouble + "x";
+            renderBadges("p1-badges", p1.badges);
+
+            // Update Panel P2
+            document.getElementById("p2-name-display").textContent = p2.name;
+            document.getElementById("p2-score").textContent = p2.score;
+            document.getElementById("p2-correct").textContent = p2.correct;
+            document.getElementById("p2-wrong").textContent = p2.wrong;
+            const p2Total = p2.correct + p2.wrong;
+            document.getElementById("p2-acc").textContent = p2Total > 0 ? Math.round((p2.correct / p2Total) * 100) + "%" : "0%";
+            document.getElementById("p2-rounds").textContent = p2.roundsWon;
+            document.getElementById("p2-streak").textContent = p2.streak;
+            document.getElementById("p2-pu-5050").textContent = p2.pu5050 + "x";
+            document.getElementById("p2-pu-double").textContent = p2.puDouble + "x";
+            renderBadges("p2-badges", p2.badges);
+
+            // Highlight Giliran Aktif
+            const panel1 = document.getElementById("panel-p1");
+            const panel2 = document.getElementById("panel-p2");
+            const badge1 = document.getElementById("p1-turn-badge");
+            const badge2 = document.getElementById("p2-turn-badge");
+            const bannerText = document.getElementById("active-player-banner");
+            const turnBanner = document.getElementById("turn-banner");
+
+            if (state.turn === 1) {
+                panel1.classList.remove("opacity-75", "border-slate-800");
+                panel1.classList.add("border-cyber-blue", "shadow-lg", "shadow-cyber-blue/20");
+                panel2.classList.add("opacity-75", "border-slate-800");
+                panel2.classList.remove("border-cyber-purple", "shadow-lg", "shadow-cyber-purple/20");
+                badge1.classList.remove("hidden");
+                badge2.classList.add("hidden");
+                bannerText.textContent = `${p1.name.toUpperCase()} (SIMBOL X)`;
+                bannerText.className = "font-display text-lg sm:text-xl font-black text-cyber-blue neon-text-blue";
+                turnBanner.className = "w-full mb-5 py-3 px-4 rounded-2xl bg-gradient-to-r from-cyber-blue/20 via-cyber-dark to-cyber-blue/20 border border-cyber-blue/60 text-center";
+            } else {
+                panel2.classList.remove("opacity-75", "border-slate-800");
+                panel2.classList.add("border-cyber-purple", "shadow-lg", "shadow-cyber-purple/20");
+                panel1.classList.add("opacity-75", "border-slate-800");
+                panel1.classList.remove("border-cyber-blue", "shadow-lg", "shadow-cyber-blue/20");
+                badge2.classList.remove("hidden");
+                badge1.classList.add("hidden");
+                bannerText.textContent = `${p2.name.toUpperCase()} (SIMBOL O)`;
+                bannerText.className = "font-display text-lg sm:text-xl font-black text-cyber-purple neon-text-purple";
+                turnBanner.className = "w-full mb-5 py-3 px-4 rounded-2xl bg-gradient-to-r from-cyber-purple/20 via-cyber-dark to-cyber-purple/20 border border-cyber-purple/60 text-center";
+            }
+
+            // Render 9 Kotak Papan
+            const boardEl = document.getElementById("ttt-board");
+            boardEl.innerHTML = "";
+            const bioIcons = ["🧬", "🦠", "🐚", "🌿", "🦎", "🦴", "🔬", "🧪", "🌍"];
+
+            state.board.forEach((owner, idx) => {
+                const cell = document.createElement("button");
+                cell.type = "button";
+                cell.dataset.index = idx;
+
+                if (owner === null) {
+                    cell.className = "ttt-cell rounded-2xl bg-cyber-dark/90 border-2 border-slate-700 flex flex-col items-center justify-center p-2 cursor-pointer relative group";
+                    cell.innerHTML = `
+                        <span class="text-xs font-display text-slate-500 absolute top-2 left-2.5">#${idx + 1}</span>
+                        <span class="text-2xl sm:text-3xl opacity-40 group-hover:opacity-100 group-hover:scale-110 transition">${bioIcons[idx]}</span>
+                        <span class="text-[10px] font-display text-slate-400 group-hover:text-cyber-blue mt-1">PILIH</span>
+                    `;
+                    cell.addEventListener("click", () => handleCellClick(idx));
+                } else if (owner === 1) {
+                    cell.className = "ttt-cell occupied rounded-2xl bg-cyber-blue/15 border-2 border-cyber-blue flex items-center justify-center cursor-not-allowed shadow-inner";
+                    cell.innerHTML = `<span class="font-display text-5xl sm:text-6xl font-black text-cyber-blue neon-text-blue">X</span>`;
+                } else {
+                    cell.className = "ttt-cell occupied rounded-2xl bg-cyber-purple/15 border-2 border-cyber-purple flex items-center justify-center cursor-not-allowed shadow-inner";
+                    cell.innerHTML = `<span class="font-display text-5xl sm:text-6xl font-black text-cyber-purple neon-text-purple">O</span>`;
+                }
+
+                boardEl.appendChild(cell);
+            });
+        }
+
+        function renderBadges(containerId, badges) {
+            const container = document.getElementById(containerId);
+            if (!badges || badges.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-500 italic">Belum ada badge</span>`;
+                return;
+            }
+            container.innerHTML = badges.map(b => `
+                <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 font-display text-[10px] font-bold">
+                    🏅 ${b}
+                </span>
+            `).join("");
+        }
+
+        // ==================== LOGIKA PEMILIHAN KOTAK & SOAL ====================
+        function getNextQuestionForPlayer(playerNum) {
+            const pool = playerNum === 1 ? state.p1Pool : state.p2Pool;
+            // Cari ID soal pertama di pool pemain yang belum pernah dipakai oleh SIAPAPUN di sesi ini
+            const nextId = pool.find(id => !state.usedQuestionIds.includes(id));
+            if (!nextId) return null;
+            return QUESTION_BANK.find(q => q.id === nextId);
+        }
+
+        function handleCellClick(cellIndex) {
+            if (state.board[cellIndex] !== null) return;
+            if (state.usedQuestionIds.length >= 100) {
+                endFullGame();
+                return;
+            }
+
+            const q = getNextQuestionForPlayer(state.turn);
+            if (!q) {
+                endFullGame();
+                return;
+            }
+
+            sfx.playBoxSelect();
+            activeCellIndex = cellIndex;
+            activeQuestion = q;
+            isQuestionAnswered = false;
+            doublePointActive = false;
+            used5050InCurrentQ = false;
+
+            // Tandai soal sudah digunakan agar tidak pernah muncul lagi untuk kedua pemain
+            state.usedQuestionIds.push(q.id);
+            saveState();
+
+            openQuestionModal(q, cellIndex);
+        }
+
+        function openQuestionModal(q, cellIndex) {
+            const player = state.players[state.turn];
+            const modal = document.getElementById("modal-question");
+
+            document.getElementById("q-topic-badge").textContent = q.topic;
+            document.getElementById("q-box-label").textContent = `KOTAK #${cellIndex + 1} • GILIRAN ${player.name.toUpperCase()} (${player.symbol})`;
+            document.getElementById("q-text").textContent = q.q;
+
+            // Reset tombol ABM
+            const btn5050 = document.getElementById("btn-use-5050");
+            const btnDouble = document.getElementById("btn-use-double");
+            document.getElementById("modal-5050-count").textContent = player.pu5050;
+            document.getElementById("modal-double-count").textContent = player.puDouble;
+            btn5050.disabled = player.pu5050 <= 0;
+            btnDouble.disabled = player.puDouble <= 0;
+            btnDouble.classList.remove("ring-2", "ring-amber-400", "bg-amber-500/30");
+            document.getElementById("abm-controls").classList.remove("hidden");
+
+            // Render 5 Pilihan Jawaban (A, B, C, D, E)
+            const letters = ["A", "B", "C", "D", "E"];
+            const optionsContainer = document.getElementById("q-options");
+            optionsContainer.innerHTML = "";
+
+            q.opts.forEach((optText, idx) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.dataset.optIndex = idx;
+                btn.className = "option-btn w-full text-left p-3.5 sm:p-4 rounded-2xl bg-cyber-dark hover:bg-slate-800/90 border border-slate-700 hover:border-cyber-blue transition flex items-start gap-3.5 group";
+                btn.innerHTML = `
+                    <span class="w-8 h-8 rounded-xl bg-cyber-black border border-slate-600 group-hover:border-cyber-blue group-hover:text-cyber-blue font-display font-bold text-sm flex items-center justify-center shrink-0 transition">
+                        ${letters[idx]}
+                    </span>
+                    <span class="text-sm sm:text-base text-slate-200 pt-1 leading-snug">${optText}</span>
+                `;
+                btn.addEventListener("click", () => submitAnswer(idx));
+                optionsContainer.appendChild(btn);
+            });
+
+            // Sembunyikan feedback area
+            document.getElementById("q-feedback-area").classList.add("hidden");
+
+            // Tampilkan modal & mulai Time Attack 30 detik
+            modal.classList.remove("hidden");
+            startQuestionTimer();
+        }
+
+        // ==================== TIME ATTACK (30 DETIK) ====================
+        function startQuestionTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 30;
+            updateTimerDisplay();
+
+            timerInterval = setInterval(() => {
+                if (isPaused || isQuestionAnswered) return;
+                timeLeft--;
+                updateTimerDisplay();
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    submitAnswer(-1); // Waktu habis dianggap salah
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const timerEl = document.getElementById("q-timer");
+            timerEl.textContent = timeLeft;
+            if (timeLeft <= 10) {
+                timerEl.className = "font-display font-black text-lg text-rose-500 animate-ping";
+            } else {
+                timerEl.className = "font-display font-black text-lg text-cyber-green";
+            }
+        }
+
+        // ==================== FITUR ABM: 50:50 & DOUBLE POINT ====================
+        document.getElementById("btn-use-5050").addEventListener("click", () => {
+            if (isQuestionAnswered || used5050InCurrentQ) return;
+            const player = state.players[state.turn];
+            if (player.pu5050 <= 0) return;
+
+            sfx.playPowerUp();
+            player.pu5050--;
+            used5050InCurrentQ = true;
+            document.getElementById("modal-5050-count").textContent = player.pu5050;
+            document.getElementById("btn-use-5050").disabled = true;
+
+            // Eliminasi 2 pilihan jawaban yang salah secara acak
+            const wrongIndices = [0, 1, 2, 3, 4].filter(i => i !== activeQuestion.ans);
+            const toHide = shuffleArray(wrongIndices).slice(0, 2);
+
+            document.querySelectorAll(".option-btn").forEach(btn => {
+                const idx = parseInt(btn.dataset.optIndex, 10);
+                if (toHide.includes(idx)) {
+                    btn.disabled = true;
+                    btn.classList.add("opacity-25", "line-through", "pointer-events-none");
+                }
+            });
+
+            showToast("✂️ POWER-UP 50:50 AKTIF!", "Dua opsi jawaban salah telah dieliminasi!", "info");
+            saveState();
+        });
+
+        document.getElementById("btn-use-double").addEventListener("click", () => {
+            if (isQuestionAnswered || doublePointActive) return;
+            const player = state.players[state.turn];
+            if (player.puDouble <= 0) return;
+
+            sfx.playPowerUp();
+            player.puDouble--;
+            doublePointActive = true;
+            document.getElementById("modal-double-count").textContent = player.puDouble;
+            const btnDouble = document.getElementById("btn-use-double");
+            btnDouble.disabled = true;
+            btnDouble.classList.add("ring-2", "ring-amber-400", "bg-amber-500/30");
+
+            showToast("🔥 DOUBLE POINT AKTIF!", "Skor jawaban benar pada soal ini digandakan 2×!", "badge");
+            saveState();
+        });
+
+        // ==================== EVALUASI JAWABAN & ACHIEVEMENTS ====================
+        function submitAnswer(selectedIndex) {
+            if (isQuestionAnswered) return;
+            isQuestionAnswered = true;
+            clearInterval(timerInterval);
+            document.getElementById("q-timer").className = "font-display font-black text-lg text-slate-400";
+            document.getElementById("abm-controls").classList.add("hidden");
+
+            const player = state.players[state.turn];
+            const correctIndex = activeQuestion.ans;
+            const isCorrect = selectedIndex === correctIndex;
+            const letters = ["A", "B", "C", "D", "E"];
+
+            // Sorot pilihan jawaban
+            document.querySelectorAll(".option-btn").forEach(btn => {
+                btn.disabled = true;
+                const idx = parseInt(btn.dataset.optIndex, 10);
+                if (idx === correctIndex) {
+                    btn.classList.remove("border-slate-700", "bg-cyber-dark");
+                    btn.classList.add("border-cyber-green", "bg-emerald-950/80", "ring-2", "ring-cyber-green");
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.classList.remove("border-slate-700", "bg-cyber-dark");
+                    btn.classList.add("border-rose-500", "bg-rose-950/80");
+                }
+            });
+
+            const fbArea = document.getElementById("q-feedback-area");
+            const fbIcon = document.getElementById("q-feedback-icon");
+            const fbTitle = document.getElementById("q-feedback-title");
+            const fbExp = document.getElementById("q-explanation");
+
+            let pointsEarned = 0;
+
+            if (isCorrect) {
+                sfx.playCorrect();
+                pointsEarned = doublePointActive ? 20 : 10;
+                if (doublePointActive) player.bonusPoints += 10;
+
+                player.score += pointsEarned;
+                player.correct++;
+                player.streak++;
+                if (player.streak > player.maxStreak) player.maxStreak = player.streak;
+
+                // STEAL THE BOX: Kuasai kotak yang dipilih
+                state.board[activeCellIndex] = state.turn;
+
+                // STREAK BONUS: 3 jawaban benar berturut-turut -> +10 poin
+                let streakMsg = "";
+                if (player.streak > 0 && player.streak % 3 === 0) {
+                    player.score += 10;
+                    player.bonusPoints += 10;
+                    streakMsg = ` 🔥 STREAK BONUS +10 POIN (${player.streak}x benar beruntun)!`;
+                    showToast("🔥 STREAK BONUS!", `${player.name} meraih +10 poin tambahan!`, "badge");
+                }
+
+                fbArea.className = "rounded-2xl p-4 sm:p-5 border border-cyber-green bg-emerald-950/40 mb-4";
+                fbIcon.textContent = "✅";
+                fbTitle.textContent = `BENAR! (+${pointsEarned} Poin & Kotak #${activeCellIndex + 1} Dikuasai!)${streakMsg}`;
+                fbTitle.className = "font-display font-black text-base sm:text-lg text-cyber-green";
+            } else {
+                sfx.playWrong();
+                player.wrong++;
+                player.streak = 0; // Reset streak
+
+                fbArea.className = "rounded-2xl p-4 sm:p-5 border border-rose-500 bg-rose-950/40 mb-4";
+                fbIcon.textContent = "❌";
+                const reason = selectedIndex === -1 ? "WAKTU HABIS!" : "KURANG TEPAT!";
+                fbTitle.textContent = `${reason} (0 Poin • Kotak #${activeCellIndex + 1} Tetap Terbuka untuk Diperebutkan!)`;
+                fbTitle.className = "font-display font-black text-base sm:text-lg text-rose-400";
+            }
+
+            fbExp.innerHTML = `<strong>Kunci Jawaban: ${letters[correctIndex]}. ${activeQuestion.opts[correctIndex]}</strong><br><span class="text-slate-300 mt-1 block">${activeQuestion.exp}</span>`;
+            fbArea.classList.remove("hidden");
+
+            // Simpan ke riwayat pertandingan
+            state.history.push({
+                round: state.round,
+                playerName: player.name,
+                symbol: player.symbol,
+                question: activeQuestion.q,
+                chosen: selectedIndex === -1 ? "Waktu Habis" : `${letters[selectedIndex]}. ${activeQuestion.opts[selectedIndex]}`,
+                correctAnswer: `${letters[correctIndex]}. ${activeQuestion.opts[correctIndex]}`,
+                isCorrect
+            });
+
+            // Cek Achievement Badges
+            checkAchievements(player);
+            saveState();
+        }
+
+        function checkAchievements(player) {
+            const unlock = (badgeName, desc) => {
+                if (!player.badges.includes(badgeName)) {
+                    player.badges.push(badgeName);
+                    showToast(`🏅 BADGE BARU: ${badgeName.toUpperCase()}!`, `${player.name}: ${desc}`, "badge");
+                }
+            };
+
+            if (player.correct >= 3) unlock("DNA Explorer", "Berhasil menjawab benar minimal 3 soal evolusi!");
+            if (player.correct >= 7) unlock("Fossil Hunter", "Mengumpulkan 7 jawaban benar dalam duel!");
+            if (player.streak >= 3) unlock("Natural Selection Champion", "Mencapai 3 jawaban benar berturut-turut!");
+            if (player.roundsWon >= 2) unlock("Evolution Master", "Memenangkan 2 ronde Tic Tac Toe Evolusi!");
+            if (player.score >= 150) unlock("Biology Legend", "Melampaui skor 150 poin dalam Biology Battle!");
+        }
+
+        // ==================== LANJUTKAN GILIRAN & CEK MENANG RONDE ====================
+        document.getElementById("btn-next-turn").addEventListener("click", () => {
+            sfx.playClick();
+            document.getElementById("modal-question").classList.add("hidden");
+            renderArena();
+
+            // Cek apakah ada pemenang 3 kotak segaris
+            const winLine = checkWinLine(state.turn);
+            if (winLine) {
+                highlightWinningCells(winLine);
+                handleRoundWin(state.turn);
+                return;
+            }
+
+            // Cek apakah papan penuh (Seri)
+            if (state.board.every(cell => cell !== null)) {
+                handleRoundDraw();
+                return;
+            }
+
+            // Cek apakah 100 soal sudah habis
+            if (state.usedQuestionIds.length >= 100) {
+                endFullGame();
+                return;
+            }
+
+            // Pindah giliran pemain
+            state.turn = state.turn === 1 ? 2 : 1;
+            saveState();
+            renderArena();
+        });
+
+        function checkWinLine(playerNum) {
+            for (const line of WIN_LINES) {
+                if (line.every(idx => state.board[idx] === playerNum)) {
+                    return line;
+                }
+            }
+            return null;
+        }
+
+        function highlightWinningCells(line) {
+            const cells = document.querySelectorAll("#ttt-board .ttt-cell");
+            line.forEach(idx => {
+                if (cells[idx]) cells[idx].classList.add("winning-cell");
+            });
+        }
+
+        function handleRoundWin(winnerNum) {
+            sfx.playRoundWin();
+            const winner = state.players[winnerNum];
+            // Bonus mendapatkan tiga kotak berurutan = 20 poin + Bonus kemenangan ronde = 10 poin
+            winner.score += 30;
+            winner.bonusPoints += 30;
+            winner.roundsWon++;
+            checkAchievements(winner);
+            saveState();
+            renderArena();
+
+            setTimeout(() => {
+                if (state.usedQuestionIds.length >= 100) {
+                    endFullGame();
+                    return;
+                }
+                document.getElementById("round-result-title").textContent = `🏆 ${winner.name.toUpperCase()} MENANG RONDE ${state.round}!`;
+                document.getElementById("round-result-desc").textContent = `${winner.name} menyusun 3 simbol ${winner.symbol} berurutan (+20 poin garis & +10 poin kemenangan ronde = +30 poin bonus)!`;
+                document.getElementById("round-p1-name").textContent = state.players[1].name;
+                document.getElementById("round-p1-score").textContent = state.players[1].score;
+                document.getElementById("round-p2-name").textContent = state.players[2].name;
+                document.getElementById("round-p2-score").textContent = state.players[2].score;
+                document.getElementById("modal-round-end").classList.remove("hidden");
+            }, 900);
+        }
+
+        function handleRoundDraw() {
+            sfx.playPowerUp();
+            saveState();
+            setTimeout(() => {
+                if (state.usedQuestionIds.length >= 100) {
+                    endFullGame();
+                    return;
+                }
+                document.getElementById("round-result-title").textContent = `⚖️ RONDE ${state.round} BERAKHIR SERI!`;
+                document.getElementById("round-result-desc").textContent = `Seluruh 9 kotak telah terisi tanpa ada tiga simbol berurutan. Bersiap untuk ronde berikutnya dengan papan baru!`;
+                document.getElementById("round-p1-name").textContent = state.players[1].name;
+                document.getElementById("round-p1-score").textContent = state.players[1].score;
+                document.getElementById("round-p2-name").textContent = state.players[2].name;
+                document.getElementById("round-p2-score").textContent = state.players[2].score;
+                document.getElementById("modal-round-end").classList.remove("hidden");
+            }, 600);
+        }
+
+        document.getElementById("btn-continue-round").addEventListener("click", () => {
+            sfx.playClick();
+            document.getElementById("modal-round-end").classList.add("hidden");
+            state.round++;
+            state.board = Array(9).fill(null);
+            // Bergantian pemain pertama tiap ronde agar adil
+            state.turn = state.round % 2 === 1 ? 1 : 2;
+            saveState();
+            renderArena();
+        });
+
+        // ==================== KONTROL PAUSE, SOUND, AKHIRI & RESET ====================
+        document.getElementById("btn-sound-toggle").addEventListener("click", async () => {
+            await sfx.init();
+            sfx.enabled = !sfx.enabled;
+            document.getElementById("sound-icon").textContent = sfx.enabled ? "🔊" : "🔇";
+            if (sfx.enabled) sfx.playClick();
+        });
+
+        document.getElementById("btn-pause").addEventListener("click", () => {
+            sfx.playClick();
+            isPaused = true;
+            document.getElementById("modal-pause").classList.remove("hidden");
+        });
+
+        document.getElementById("btn-resume-game").addEventListener("click", () => {
+            sfx.playClick();
+            isPaused = false;
+            document.getElementById("modal-pause").classList.add("hidden");
+        });
+
+        let confirmAction = null;
+        function openConfirmModal(title, msg, onConfirm) {
+            document.getElementById("confirm-title").textContent = title;
+            document.getElementById("confirm-msg").textContent = msg;
+            confirmAction = onConfirm;
+            document.getElementById("modal-confirm").classList.remove("hidden");
+        }
+
+        document.getElementById("btn-confirm-cancel").addEventListener("click", () => {
+            sfx.playClick();
+            document.getElementById("modal-confirm").classList.add("hidden");
+        });
+
+        document.getElementById("btn-confirm-ok").addEventListener("click", () => {
+            sfx.playClick();
+            document.getElementById("modal-confirm").classList.add("hidden");
+            if (confirmAction) confirmAction();
+        });
+
+        document.getElementById("btn-finish-early").addEventListener("click", () => {
+            sfx.playClick();
+            openConfirmModal(
+                "Akhiri Pertandingan & Lihat Hasil?",
+                "Pertandingan akan diakhiri sekarang dan pemenang akhir ditentukan berdasarkan total skor saat ini.",
+                () => endFullGame()
+            );
+        });
+
+        document.getElementById("btn-reset-confirm").addEventListener("click", () => {
+            sfx.playClick();
+            openConfirmModal(
+                "Ulangi Permainan dari Awal?",
+                "Semua skor, ronde, dan progres soal saat ini akan dihapus dan kembali ke halaman awal.",
+                () => {
+                    clearInterval(timerInterval);
+                    localStorage.removeItem(STORAGE_KEY);
+                    location.reload();
+                }
+            );
+        });
+
+        // ==================== 8. HALAMAN AKHIR & CONFETTI ====================
+        function endFullGame() {
+            clearInterval(timerInterval);
+            sfx.playRoundWin();
+            localStorage.removeItem(STORAGE_KEY);
+
+            document.getElementById("modal-question").classList.add("hidden");
+            document.getElementById("modal-round-end").classList.add("hidden");
+            document.getElementById("screen-game").classList.add("hidden");
+            document.getElementById("screen-end").classList.remove("hidden");
+
+            const p1 = state.players[1];
+            const p2 = state.players[2];
+
+            // Isi data P1
+            document.getElementById("end-p1-name").textContent = p1.name;
+            document.getElementById("end-p1-score").textContent = p1.score;
+            document.getElementById("end-p1-correct").textContent = p1.correct;
+            document.getElementById("end-p1-wrong").textContent = p1.wrong;
+            const p1Tot = p1.correct + p1.wrong;
+            document.getElementById("end-p1-acc").textContent = p1Tot > 0 ? Math.round((p1.correct / p1Tot) * 100) + "%" : "0%";
+            document.getElementById("end-p1-rounds").textContent = p1.roundsWon;
+            document.getElementById("end-p1-bonus").textContent = p1.bonusPoints;
+            renderBadges("end-p1-badges", p1.badges);
+
+            // Isi data P2
+            document.getElementById("end-p2-name").textContent = p2.name;
+            document.getElementById("end-p2-score").textContent = p2.score;
+            document.getElementById("end-p2-correct").textContent = p2.correct;
+            document.getElementById("end-p2-wrong").textContent = p2.wrong;
+            const p2Tot = p2.correct + p2.wrong;
+            document.getElementById("end-p2-acc").textContent = p2Tot > 0 ? Math.round((p2.correct / p2Tot) * 100) + "%" : "0%";
+            document.getElementById("end-p2-rounds").textContent = p2.roundsWon;
+            document.getElementById("end-p2-bonus").textContent = p2.bonusPoints;
+            renderBadges("end-p2-badges", p2.badges);
+
+            // Tentukan Pemenang Akhir
+            const winnerTitle = document.getElementById("end-winner-title");
+            const motivation = document.getElementById("end-motivation");
+
+            if (p1.score > p2.score) {
+                winnerTitle.textContent = `PEMENANG: ${p1.name.toUpperCase()}!`;
+                winnerTitle.className = "font-display text-3xl sm:text-5xl font-black text-cyber-blue neon-text-blue mb-2";
+                motivation.textContent = `Selamat ${p1.name}, sang EVOLUTION CHAMPION! Dan apresiasi tinggi untuk ${p2.name} atas pertarungan intelektual yang sengit. Terus eksplorasi misteri kehidupan dan sains!`;
+            } else if (p2.score > p1.score) {
+                winnerTitle.textContent = `PEMENANG: ${p2.name.toUpperCase()}!`;
+                winnerTitle.className = "font-display text-3xl sm:text-5xl font-black text-cyber-purple neon-text-purple mb-2";
+                motivation.textContent = `Selamat ${p2.name}, sang EVOLUTION CHAMPION! Dan apresiasi tinggi untuk ${p1.name} atas pertarungan intelektual yang sengit. Terus eksplorasi misteri kehidupan dan sains!`;
+            } else {
+                winnerTitle.textContent = "HASIL SERI (DRAW)!";
+                winnerTitle.className = "font-display text-3xl sm:text-5xl font-black text-cyber-green neon-text-green mb-2";
+                motivation.textContent = `Keseimbangan sempurna! ${p1.name} dan ${p2.name} sama-sama menyandang gelar EVOLUTION CHAMPION dengan pemahaman Biologi Evolusi yang luar biasa!`;
+            }
+
+            // Render Riwayat Soal
+            const historyList = document.getElementById("end-history-list");
+            if (state.history.length === 0) {
+                historyList.innerHTML = `<p class="text-slate-400">Belum ada soal yang dijawab pada sesi ini.</p>`;
+            } else {
+                historyList.innerHTML = state.history.map((item, i) => `
+                    <div class="p-3 rounded-xl bg-cyber-dark border ${item.isCorrect ? 'border-cyber-green/40' : 'border-rose-500/40'}">
+                        <div class="flex justify-between text-[11px] font-display mb-1">
+                            <span class="text-cyber-blue">#${i + 1} • ${item.playerName} (${item.symbol})</span>
+                            <span class="${item.isCorrect ? 'text-cyber-green' : 'text-rose-400'}">${item.isCorrect ? '✅ BENAR' : '❌ SALAH'}</span>
+                        </div>
+                        <div class="text-slate-200 font-medium mb-1">${item.question}</div>
+                        <div class="text-slate-400">Jawaban: <span class="text-white">${item.chosen}</span> | Kunci: <span class="text-cyber-green">${item.correctAnswer}</span></div>
+                    </div>
+                `).join("");
+            }
+
+            // Luncurkan Efek Confetti
+            if (typeof confetti === "function") {
+                confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors: ['#00f0ff', '#b026ff', '#00ff88'] });
+                setTimeout(() => {
+                    confetti({ particleCount: 80, spread: 100, origin: { y: 0.5 }, colors: ['#00f0ff', '#b026ff', '#00ff88'] });
+                }, 600);
+            }
+        }
+
+        document.getElementById("btn-play-again").addEventListener("click", () => {
+            sfx.playClick();
+            localStorage.removeItem(STORAGE_KEY);
+            location.reload();
+        });
+
+        document.getElementById("btn-toggle-review").addEventListener("click", () => {
+            sfx.playClick();
+            const panel = document.getElementById("end-history-panel");
+            panel.classList.toggle("hidden");
+        });
+    </script>
+</body>
+</html>
